@@ -1,6 +1,6 @@
 # Live test of cherwell-mcp 0.2
 
-> **Temporary file. Delete it before merging `feature/quick-search` into `main`.**
+> **Temporary file. Delete it before merging `feature/schema-map` into `main`.**
 
 Everything added in 0.2 has only been tested against mocked responses. This runbook checks it against a real
 **non-production** Cherwell host. Part 1 is done by a person; parts 2–4 can be handed to Claude Code:
@@ -24,7 +24,7 @@ Everything added in 0.2 has only been tested against mocked responses. This runb
 Requires Node.js 20 or later. Create an empty directory for test files **outside** the repository.
 
 ```sh
-git clone -b feature/quick-search https://github.com/mkyrpychnyk/cherwell-mcp.git
+git clone -b feature/schema-map https://github.com/mkyrpychnyk/cherwell-mcp.git
 cd cherwell-mcp
 npm ci
 npm run build
@@ -51,7 +51,7 @@ Have ready:
 
 | # | Step | Expected |
 |---|---|---|
-| 2.1 | Count the `cherwell-test` tools | 15; no `create_`, `update_`, `upload_`, `add_` or `remove_` tools, and no `delete_` tool except `delete_object_profile` |
+| 2.1 | Count the `cherwell-test` tools | 16; no `create_`, `update_`, `upload_`, `add_` or `remove_` tools, and no `delete_` tool except `delete_object_profile` |
 | 2.2 | `list_business_object_summaries` | Contains Incident; login works |
 
 ## 3. Read-only checks
@@ -79,6 +79,16 @@ Ask the user for the incident number, search names and login listed in part 1.
 | 3.20 | `quick_search` with a word from a known incident, `businessObjects: ["Incident"]` | The incident is found, with a readable title |
 | 3.21 | Same without `businessObjects` | Results grouped by object, no error |
 | 3.22 | `get_business_object` with the `publicId` of a hit | The same record opens |
+
+### Schema map
+
+| # | Step | Expected |
+|---|---|---|
+| 3.23 | `get_schema_map` with `businessObjects: ["Incident"]` | Mermaid diagram renders; required fields match CSM Administrator |
+| 3.24 | In the JSON file, check with a script which distinct `type`, `cardinality` and `targetKind` values occur | Record the values; report targets that are neither an ID nor a known name |
+| 3.25 | `get_schema_map` without arguments | Major, supporting and lookup objects included; record the duration and `failed` |
+| 3.26 | Same with `format: "html"`; the user opens the page | Page is usable; the user checks one object against Cherwell |
+| 3.27 | Build a custom page by the returned instructions | Works without reading the whole JSON file into the chat |
 
 ### Object profiles
 
@@ -120,7 +130,7 @@ Touch only the incident created in 4.3, and only the named test user and team.
 
 | # | Step | Expected |
 |---|---|---|
-| 4.1 | Count the `cherwell-test` tools | 22 |
+| 4.1 | Count the `cherwell-test` tools | 23 |
 | 4.2 | `save_object_profile` for Incident: `create.defaults` with one harmless field agreed with the user | Saved; `read` from 3.7 is kept |
 | 4.3 | `create_business_object` without that field; put "cherwell-mcp live test" in the description | Created; `profileDefaultsApplied` lists the default |
 | 4.4 | Read the incident with that field in `fields` | The default value is stored |

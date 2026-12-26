@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { AttachmentDirectory } from "./attachment-files.js";
@@ -23,6 +25,10 @@ async function main(): Promise<void> {
     readOnly: config.readOnly,
     profiles: new ProfileStore(config.profilesFile, config.baseUrl),
     attachmentDirectory: config.attachmentsDir ? new AttachmentDirectory(config.attachmentsDir) : undefined,
+    schemaMaps: {
+      directory: join(homedir(), ".cherwell-mcp", "schemas"),
+      host: URL.canParse(config.baseUrl) ? new URL(config.baseUrl).host : config.baseUrl,
+    },
   });
 
   await server.connect(new StdioServerTransport());

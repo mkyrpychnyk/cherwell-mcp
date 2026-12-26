@@ -13,8 +13,8 @@ Problems, Changes, or any custom object — and work with saved searches, attach
 
 ## Configuration
 
-The server is configured via environment variables. The only file it keeps is the optional
-[object profiles](#object-profiles) file:
+The server is configured via environment variables. Local files are limited to
+[object profiles](#object-profiles), [schema maps](#schema-map) and attachments:
 
 | Variable | Required | Description |
 |---|---|---|
@@ -73,6 +73,7 @@ claude mcp add cherwell \
 | `update_business_object` | Update selected fields of an existing record |
 | `delete_business_object` | Permanently delete a record |
 | `search_business_objects` | Filtered search with paging and field selection |
+| `get_schema_map` | [Data model](#schema-map) as a Mermaid diagram and JSON, or as an interactive HTML page |
 | `quick_search` | Full-text search across several objects at once |
 | `list_saved_searches` | Searches saved in Cherwell for an object, with scope and folder |
 | `run_saved_search` | Run a saved search by name or ID, with prompts and paging |
@@ -91,6 +92,18 @@ for confirmation.
 Everywhere a business object is expected, tools accept either its **name** (`Incident`) or its
 32-character **busObId**. Fields are addressed by **name or display name**; the server resolves
 them to Cherwell field IDs internally.
+
+### Schema map
+
+`get_schema_map` describes the data model for analysis or migration: field types, sizes, required flags and
+relationships of major, supporting and lookup objects. It reads definitions only, never records.
+
+- By default it returns a small Mermaid diagram, the path of a JSON file with the full schema, and instructions
+  the assistant follows to build an interactive page for your question. The client must be able to write files.
+- With `format: "html"` it saves a standard interactive page: searchable objects, fields, relationships, a map
+  and CSV export for field mapping. The page is one file and makes no network requests.
+
+Files are stored in `~/.cherwell-mcp/schemas/`. They reveal how your system is built, so share them with care.
 
 ### Object profiles
 

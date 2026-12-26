@@ -25,9 +25,9 @@ const READ_TOOLS = [
   "run_saved_search",
   "search_business_objects",
 ];
-// Change only the local profile file, so they stay available in read-only mode.
-const LOCAL_TOOLS = ["delete_object_profile", "save_object_profile"];
-const ADDITIVE_TOOLS = ["create_business_object", "save_object_profile", "upload_attachment", "add_user_to_team"];
+// Write only local files, so they stay available in read-only mode.
+const LOCAL_TOOLS = ["get_schema_map", "delete_object_profile", "save_object_profile"];
+const ADDITIVE_TOOLS = ["get_schema_map", "create_business_object", "save_object_profile", "upload_attachment", "add_user_to_team"];
 const DESTRUCTIVE_TOOLS = ["remove_user_from_team", "delete_attachment", "delete_business_object", "delete_object_profile", "update_business_object"];
 
 const ALL_TOOLS = [...READ_TOOLS, ...ADDITIVE_TOOLS, ...DESTRUCTIVE_TOOLS].sort();
@@ -37,6 +37,7 @@ async function listTools(options: ToolOptions) {
   const server = new McpServer({ name: "catalog-test", version: "0.0.0" });
   registerTools(server, new CherwellApi(new CherwellClient(config, new TokenManager(config))), {
     profiles: new ProfileStore(config.profilesFile, config.baseUrl),
+    schemaMaps: { directory: "unused-schemas", host: "csm.example.com" },
     attachmentDirectory: new AttachmentDirectory("unused-attachments"),
     ...options,
   });
@@ -63,8 +64,8 @@ describe("tool catalog", () => {
   });
 
   it("has the documented number of tools", async () => {
-    expect(await listTools({})).toHaveLength(22);
-    expect(await listTools({ readOnly: true })).toHaveLength(15);
+    expect(await listTools({})).toHaveLength(23);
+    expect(await listTools({ readOnly: true })).toHaveLength(16);
   });
 
   it("does not offer uploads without an attachments directory", async () => {

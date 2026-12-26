@@ -11,6 +11,8 @@ export interface ToolOptions {
   profiles?: ProfileStore;
   /** Without it, uploads are off and only inline-able attachments can be fetched. */
   attachmentDirectory?: AttachmentDirectory;
+  /** Where schema pages are saved and the host name they show. */
+  schemaMaps?: { directory: string; host: string };
 }
 
 export interface ToolContext {

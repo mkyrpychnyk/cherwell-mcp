@@ -1,0 +1,67 @@
+import { z } from "zod";
+import { SCHEMA_PAGE_INSTRUCTIONS } from "../schema-instructions.js";
+import { loadSchemaMap, OBJECT_KINDS, saveSchemaMap } from "../schema-map.js";
+import { schemaDiagram } from "../schema-mermaid.js";
+import { businessObject, fail, ok, type ToolContext } from "./shared.js";
+
+export function registerSchemaTools({ server, api, options: { schemaMaps } }: ToolContext): void {
+  if (!schemaMaps) {
+    return;
+  }
+
+  server.registerTool(
+    "get_schema_map",
+    {
+      description:
+        "Describe the Cherwell data model for analysis or migration: fields with types, sizes and required " +
+        "flags, and relationships between objects. Reads definitions only, no records. Returns a readable " +
+        "Mermaid diagram, the path of a local JSON file with everything, and instructions for building an " +
+        "interactive page from it. With format html it saves a ready-made interactive page instead.",
+      // Writes a new local file but changes nothing in Cherwell.
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+      inputSchema: z.object({
+        businessObjects: z
+          .array(businessObject)
+          .min(1)
+          .optional()
+          .describe("Only these objects. Omit to include every object of the given kinds."),
+        kinds: z
+          .array(z.enum(OBJECT_KINDS))
+          .min(1)
+          .optional()
+          .describe("Kinds to include when businessObjects is omitted. Defaults to all three."),
+        format: z.enum(["data", "html"]).default("data").describe("data for a custom page, html for the standard one."),
+      }),
+    },
+    async ({ businessObjects, kinds, format }) => {
+      try {
+        const map = await loadSchemaMap(api, schemaMaps.host, { businessObjects, kinds });
+        if (map.objects.length === 0) {
+          const reasons = map.failed.map((item) => `${item.businessObject}: ${item.error}`).join("; ");
+          throw new Error(`No schema could be read, so no file was created. ${reasons}`);
+        }
+
+        const file = await saveSchemaMap(schemaMaps.directory, map, format === "html" ? "html" : "json");
+        const summary = {
+          objects: map.objects.length,
+          fields: map.objects.reduce((total, object) => total + object.fields.length, 0),
+          relationships: map.objects.reduce((total, object) => total + object.relationships.length, 0),
+          failed: map.failed,
+        };
+        if (format === "html") {
+          return ok({ page: file, ...summary });
+        }
+        const { mermaid, omitted } = schemaDiagram(map, businessObjects !== undefined);
+        return {
+          content: [
+            ...ok({ dataFile: file, ...summary, omittedFromDiagram: omitted }).content,
+            { type: "text" as const, text: mermaid },
+            { type: "text" as const, text: SCHEMA_PAGE_INSTRUCTIONS },
+          ],
+        };
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+}

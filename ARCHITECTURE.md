@@ -62,6 +62,9 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 - **attachment-files.ts** — decides by content what can be shown inline (text ≤ 100 KB, PNG/JPEG/GIF/WebP
   ≤ 3 MB; files over 50 MB are refused) and confines disk access to `CHERWELL_ATTACHMENTS_DIR`: safe names, no
   overwriting, real paths checked after resolving symbolic links.
+- **schema-map.ts** — reads object schemas four at a time into one compact model; a failed object is reported, not
+  fatal. **schema-mermaid.ts** draws a deliberately limited diagram, **schema-instructions.ts** tells the model how
+  to build a page from the JSON file, **schema-page.ts** renders the standard page (CSP blocks all requests).
 - **instructions.ts** — server instructions that tell the model to consult object profiles.
 - **tools/** — one module per area plus `shared.ts`; modifying tools are skipped in read-only mode. MCP tools (see catalog). Handlers validate input with zod, call `api.ts`, and
   return pretty-printed JSON; failures return `isError: true` with a readable message.
@@ -81,6 +84,7 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 | Create / Update | `POST CherwellAPI/api/V1/savebusinessobject` |
 | Delete | `DELETE CherwellAPI/api/V1/deletebusinessobject/busobid/{id}/busobrecid/{recId}` |
 | Search / run saved search | `POST CherwellAPI/api/V1/getsearchresults` |
+| Object schema | `GET CherwellAPI/api/V1/getbusinessobjectschema/busobid/{id}?includerelationships=true` |
 | Quick search | `POST CherwellAPI/api/V1/getquicksearchresults` |
 | List saved searches | `GET CherwellAPI/api/V1/getsearchitems/association/{id}` |
 | List attachments | `POST CherwellAPI/api/V1/getbusinessobjectattachments` |
@@ -125,7 +129,7 @@ full create → read → update → verify → delete cycle (test incident creat
 left behind). Field-name → field-ID mapping works with the IDs returned by
 `getbusinessobjecttemplate`.
 
-**Not yet verified live:** everything added in 0.2 (quick search, saved searches, attachments, users and teams). The routes and
+**Not yet verified live:** everything added in 0.2 (schema map, quick search, saved searches, attachments, users and teams). The routes and
 payloads come from public clients of the Cherwell API and are covered only by tests with mocked responses.
 
 ## Configuration (environment variables)

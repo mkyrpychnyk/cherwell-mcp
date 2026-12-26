@@ -1,0 +1,387 @@
+import type { SchemaMap } from "./schema-map.js";
+
+/**
+ * Renders a schema map as one self-contained page. The Content-Security-Policy forbids every network
+ * request, and schema text reaches the DOM only through textContent, never as markup.
+ */
+export function renderSchemaPage(map: SchemaMap): string {
+  const data = JSON.stringify(map).replace(/</g, "\\u003c");
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cherwell schema map</title>
+<style>${STYLE}</style>
+</head>
+<body>
+${BODY}
+<script type="application/json" id="data">${data}</script>
+<script>${SCRIPT}</script>
+</body>
+</html>
+`;
+}
+
+const STYLE = String.raw`
+:root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fff; --text:#1c2430; --muted:#5d6878; --line:#d8dde5; --accent:#0b66c3; --soft:#e4effb; --warn:#a13d00; }
+@media (prefers-color-scheme: dark) { :root { --bg:#12161c; --panel:#1a2029; --text:#e5e9ef; --muted:#9aa6b6; --line:#313a47; --accent:#6db3ff; --soft:#1d3550; --warn:#ffae7a; } }
+* { box-sizing:border-box; }
+body { margin:0; height:100vh; display:grid; grid-template:auto 1fr / 270px 1fr; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,"Segoe UI",sans-serif; }
+header { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+h1 { font-size:16px; margin:0; } h2 { font-size:20px; margin:0; overflow-wrap:anywhere; } h3 { font-size:14px; margin:22px 0 8px; }
+.muted { color:var(--muted); } .push { margin-left:auto; } .warn { color:var(--warn); }
+button,input,select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+button { cursor:pointer; } button:hover { border-color:var(--accent); } :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+[aria-pressed=true],[aria-current=true] { background:var(--soft); border-color:var(--accent); }
+nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel); padding:10px; }
+nav input { width:100%; margin-bottom:8px; }
+nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { margin-bottom:6px; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:14px 0; } .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:7px 12px; } .tabs button[aria-pressed=true] { border-color:var(--accent); font-weight:600; }
+.desc { color:var(--muted); max-width:75ch; } .chips { display:flex; flex-wrap:wrap; gap:6px 14px; }
+nav button { display:flex; width:100%; justify-content:space-between; gap:8px; border-color:transparent; text-align:left; }
+nav button span:first-child { overflow-wrap:anywhere; }
+main { overflow:auto; min-width:0; } #object { padding:18px 22px 40px; } #map { height:100%; position:relative; overflow:hidden; }
+[hidden] { display:none !important; }
+.box { border:1px solid var(--line); border-radius:8px; background:var(--panel); overflow:auto; }
+.bar { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:0 0 8px; } label { display:inline-flex; gap:6px; align-items:center; }
+table { border-collapse:collapse; width:100%; } th,td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; } tr:last-child td { border-bottom:0; }
+th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:600; white-space:nowrap; } td { overflow-wrap:anywhere; } .nowrap { white-space:nowrap; }
+.tag { display:inline-block; border:1px solid var(--line); border-radius:4px; padding:0 5px; margin-right:4px; font-size:12px; color:var(--muted); white-space:nowrap; } .tag.required { color:var(--warn); border-color:var(--warn); }
+.link { border:0; background:none; padding:0; color:var(--accent); text-align:left; } .link:hover { text-decoration:underline; }
+svg { display:block; } svg text { fill:var(--text); font-size:12px; } svg .edge { stroke:var(--muted); stroke-opacity:.45; fill:none; } svg .node rect { fill:var(--panel); stroke:var(--line); stroke-width:1.5; } svg .node.known { cursor:pointer; } svg .node.major rect { stroke:var(--accent); } svg .node.outside rect { stroke-dasharray:4 3; } svg .node.current rect { fill:var(--soft); } svg .faded { opacity:.12; } svg .edge.active { stroke:var(--accent); stroke-opacity:1; stroke-width:2; } svg .count { fill:var(--text); font-size:12px; stroke:var(--panel); stroke-width:5px; paint-order:stroke; }
+#canvas { width:100%; height:100%; cursor:grab; touch-action:none; } .tools { position:absolute; top:12px; left:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.tools label { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+#details { position:absolute; top:12px; right:12px; width:280px; max-height:calc(100% - 24px); padding:14px; } #details ul { margin:6px 0 12px; padding-left:18px; }
+@media (max-width:760px) { body { grid-template:auto 35vh 1fr / 1fr; } nav { border-right:0; border-bottom:1px solid var(--line); } }
+`;
+
+const BODY = `<header>
+<h1>Cherwell schema map</h1><span class="muted" id="summary"></span>
+<button id="failed" class="warn" hidden></button>
+<span class="push"></span>
+<button id="show-object" aria-pressed="true">Object</button><button id="show-map" aria-pressed="false">Map</button>
+<button id="csv-all">Export all to CSV</button>
+</header>
+<nav aria-label="Business objects"><input id="search" type="search" placeholder="Find an object or field" aria-label="Find an object or field"><div id="list"></div></nav>
+<main>
+<section id="object">
+<h2 id="name"></h2><span class="muted" id="counts"></span>
+<div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
+<div id="pane-fields">
+<div class="bar"><label><input type="checkbox" id="required"> Required only</label><label><input type="checkbox" id="writable"> Hide calculated and read-only</label><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
+<div class="box"><table><thead><tr><th>Field</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
+</div>
+<div id="pane-links" hidden>
+<div class="box" id="neighbors"></div>
+<div id="lookups" hidden><h3>Lookups</h3><div class="chips" id="lookup-list"></div></div>
+<h3>All relationships</h3>
+<div class="box"><table><thead><tr><th>Relationship</th><th>Cardinality</th><th>Target</th></tr></thead><tbody id="relationships"></tbody></table></div>
+</div>
+</section>
+<section id="map" hidden>
+<svg id="canvas" role="img" aria-label="Map of all business objects. The list on the left offers the same objects."></svg>
+<div class="tools"><button id="fit">Fit</button><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><label title="Shown around the selected object"><input type="checkbox" id="kind-supporting"> Supporting</label><label title="Shown around the selected object"><input type="checkbox" id="kind-lookup"> Lookups</label><span class="muted" id="hint" hidden>Select an object to see what is linked to it</span><label id="outside-label" hidden><input type="checkbox" id="outside"> Not included in this file</label></div>
+<div id="details" class="box" hidden></div>
+</section>
+</main>`;
+
+// Plain browser code: no backticks or template placeholders, so it can live inside a raw string.
+const SCRIPT = String.raw`
+"use strict";
+(function () {
+  var data = JSON.parse(document.getElementById("data").textContent);
+  var byId = new Map(data.objects.map(function (o) { return [o.id, o]; }));
+  var KINDS = [["major", "Major"], ["supporting", "Supporting"], ["lookup", "Lookup"], ["other", "Other"]];
+  var current = data.objects.find(function (o) { return o.kind === "major"; }) || data.objects[0];
+  var pane = "fields";
+  var selected = null;
+  var view = { x: 0, y: 0, k: 1 };
+  var layout = null;
+  var opened = new Set([current ? current.kind : "major"]);
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, children) { return build(document.createElement(tag), attrs, children); }
+  function svg(tag, attrs, children) { return build(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, children); }
+  function build(node, attrs, children) {
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (key.slice(0, 2) === "on") node.addEventListener(key.slice(2), attrs[key]);
+      else node.setAttribute(key, attrs[key]);
+    });
+    [].concat(children === undefined ? [] : children).forEach(function (child) { node.append(child); });
+    return node;
+  }
+  function cut(text, max) { return text.length > max ? text.slice(0, max - 1) + "…" : text; }
+  function count(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+  function query() { return $("search").value.trim().toLowerCase(); }
+  function hits(field, q) { return (field.name + "\n" + field.displayName).toLowerCase().includes(q); }
+  function open(id) { location.hash = "o=" + encodeURIComponent(id); }
+
+  function renderList() {
+    var q = query();
+    var items = data.objects.map(function (o) {
+      return { o: o, named: o.name.toLowerCase().includes(q), fields: q ? o.fields.filter(function (f) { return hits(f, q); }).length : 0 };
+    }).filter(function (item) { return item.named || item.fields; });
+    var groups = KINDS.map(function (kind) {
+      var own = items.filter(function (item) { return item.o.kind === kind[0]; });
+      if (!own.length) return null;
+      var group = el("details", {}, [el("summary", {}, [kind[1] + " ", el("span", { class: "muted" }, String(own.length))])].concat(own.map(function (item) {
+        var note = item.fields ? item.fields + (item.fields === 1 ? " field" : " fields") : "";
+        return el("button", { "aria-current": String(item.o === current), onclick: function () { open(item.o.id); } }, [el("span", {}, item.o.name), el("span", { class: "muted nowrap" }, note)]);
+      })));
+      group.open = !!q || opened.has(kind[0]);
+      group.addEventListener("toggle", function () { if (query()) return; if (group.open) opened.add(kind[0]); else opened.delete(kind[0]); });
+      return group;
+    }).filter(Boolean);
+    $("list").replaceChildren.apply($("list"), groups.length ? groups : [el("p", { class: "muted" }, "Nothing found.")]);
+  }
+
+  // Several relationships can lead to the same object; the diagrams draw them as one line.
+  function neighborsOf(o) {
+    var found = new Map();
+    function add(id, name, label) {
+      if (!found.has(id)) found.set(id, { id: id, name: name, labels: [] });
+      if (label && !found.get(id).labels.includes(label)) found.get(id).labels.push(label);
+    }
+    o.relationships.forEach(function (r) { add(r.target || r.targetName, r.targetName, r.cardinality); });
+    // Links defined only on the other object are turned around, so every label reads from this object outwards.
+    var own = new Set(found.keys());
+    data.objects.forEach(function (other) {
+      if (other !== o && !own.has(other.id)) other.relationships.forEach(function (r) {
+        if (r.target === o.id) add(other.id, other.name, / → /.test(r.cardinality) ? r.cardinality.split(" → ").reverse().join(" → ") : r.cardinality);
+      });
+    });
+    return Array.from(found.values()).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+
+  function nodeBox(x, y, w, item, extra) {
+    var known = byId.has(item.id);
+    var attrs = { class: "node " + (known ? "known " + byId.get(item.id).kind : "outside") + (extra || ""), transform: "translate(" + x + "," + y + ")" };
+    var node = svg("g", attrs, [svg("title", {}, item.name + (known ? "" : " (not in this map)")), svg("rect", { x: -w / 2, y: -15, width: w, height: 30, rx: 6 }), svg("text", { "text-anchor": "middle", y: 4 }, cut(item.name, Math.floor(w / 7.2)))]);
+    return node;
+  }
+
+  function renderNeighbors() {
+    var all = neighborsOf(current).filter(function (n) { return n.id !== current.id; });
+    function isLookup(n) { return byId.has(n.id) && byId.get(n.id).kind === "lookup"; }
+    var lookups = current.kind === "lookup" ? [] : all.filter(isLookup), items = all.filter(function (n) { return !lookups.includes(n); });
+    $("lookups").hidden = !lookups.length;
+    $("lookup-list").replaceChildren.apply($("lookup-list"), lookups.map(function (n) { return el("button", { class: "link", onclick: function () { open(n.id); } }, n.name); }));
+    if (!items.length) { $("neighbors").replaceChildren(el("p", { class: "muted", style: "padding:0 12px" }, lookups.length ? "Related only to lookups." : "No related objects.")); return; }
+    var left = items.filter(function (_, i) { return i % 2 === 1; }), right = items.filter(function (_, i) { return i % 2 === 0; });
+    var rows = Math.max(left.length, right.length), height = Math.max(rows * 42 + 20, 90), mid = height / 2, w = 200;
+    var root = svg("svg", { viewBox: "0 0 860 " + height, width: 860, height: height, style: "margin:auto", role: "group", "aria-label": "Objects related to " + current.name });
+    var labels = []; // appended last, on top of the lines
+    function side(list, x, edgeX, centerX) {
+      list.forEach(function (n, i) {
+        var y = mid + (i - (list.length - 1) / 2) * 42, bend = (edgeX + centerX) / 2;
+        root.append(svg("path", { class: "edge", d: "M" + centerX + " " + mid + "C" + bend + " " + mid + "," + bend + " " + y + "," + edgeX + " " + y }));
+        labels.push(svg("text", { class: "count", x: edgeX + (x < 430 ? 6 : -6), y: y - 5, "text-anchor": x < 430 ? "start" : "end" }, cut(n.labels.join(", "), 14)));
+        var node = nodeBox(x, y, w, n);
+        if (byId.has(n.id)) {
+          node.setAttribute("tabindex", "0"); node.setAttribute("role", "link");
+          node.addEventListener("click", function () { open(n.id); });
+          node.addEventListener("keydown", function (e) { if (e.key === "Enter") open(n.id); });
+        }
+        root.append(node);
+      });
+    }
+    side(left, 110, 210, 330); side(right, 750, 650, 530);
+    root.append(nodeBox(430, mid, w, current, " current"));
+    labels.forEach(function (label) { root.append(label); });
+    $("neighbors").replaceChildren(root);
+  }
+
+  function visibleFields() {
+    var q = query(), type = $("type").value;
+    var narrow = q && !current.name.toLowerCase().includes(q) && current.fields.some(function (f) { return hits(f, q); });
+    return current.fields.filter(function (f) {
+      return (!narrow || hits(f, q)) && (!type || f.type === type) && (!$("required").checked || f.required) && (!$("writable").checked || !(f.readOnly || f.calculated));
+    }).sort(function (a, b) { return b.required - a.required; });
+  }
+
+  function renderFields() {
+    var fields = visibleFields();
+    $("shown").textContent = fields.length + " of " + current.fields.length + " shown";
+    $("fields").replaceChildren.apply($("fields"), fields.map(function (f) {
+      var name = [el("strong", {}, f.name)];
+      if (f.displayName && f.displayName !== f.name) name.push(el("div", { class: "muted" }, f.displayName));
+      var tags = [];
+      if (f.description) name.push(el("div", { class: "desc" }, f.description));
+      if (f.required) tags.push(el("span", { class: "tag required" }, "required"));
+      if (f.calculated) tags.push(el("span", { class: "tag" }, "calculated"));
+      if (f.readOnly) tags.push(el("span", { class: "tag" }, "read-only"));
+      if (f.validated) tags.push(el("span", { class: "tag", title: "Cherwell checks the value, usually against a lookup" }, "validated"));
+      return el("tr", {}, [el("td", {}, name), el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)]);
+    }));
+  }
+
+  function renderObject() {
+    $("name").textContent = current.name;
+    $("counts").textContent = KINDS.find(function (k) { return k[0] === current.kind; })[1] + " object, " + current.fields.filter(function (f) { return f.required; }).length + " of " + count(current.fields.length, "field") + " required";
+    $("tab-links").textContent = "Relationships (" + current.relationships.length + ")";
+    ["fields", "links"].forEach(function (name) { $("pane-" + name).hidden = pane !== name; $("tab-" + name).setAttribute("aria-pressed", String(pane === name)); });
+    var chosen = $("type").value, types = Array.from(new Set(current.fields.map(function (f) { return f.type; }))).sort();
+    $("type").replaceChildren.apply($("type"), [el("option", { value: "" }, "All")].concat(types.map(function (t) { return el("option", { value: t }, t); })));
+    $("type").value = types.includes(chosen) ? chosen : "";
+    $("relationships").replaceChildren.apply($("relationships"), current.relationships.map(function (r) {
+      var target = byId.has(r.target) ? el("button", { class: "link", onclick: function () { open(r.target); } }, r.targetName) : r.targetName;
+      return el("tr", {}, [el("td", {}, r.description && r.description !== r.name ? [r.name, el("div", { class: "desc" }, r.description)] : r.name), el("td", { class: "nowrap" }, r.cardinality), el("td", {}, target)]);
+    }));
+    renderNeighbors(); renderFields();
+  }
+
+  // The map stays readable by showing supporting and lookup objects only around the selected object.
+  // Without major objects in the file there is nothing to declutter, so everything is shown.
+  function mapFilter() {
+    var hasMajor = data.objects.some(function (o) { return o.kind === "major"; });
+    var near = new Set(byId.has(selected) ? neighborsOf(byId.get(selected)).map(function (n) { return n.id; }) : []);
+    return function (o) {
+      if (!hasMajor || o.kind === "major" || o.id === selected) return true;
+      return near.has(o.id) && (o.kind === "lookup" ? $("kind-lookup").checked : $("kind-supporting").checked);
+    };
+  }
+  function select(id) {
+    selected = id;
+    if ($("kind-supporting").checked || $("kind-lookup").checked || (layout && layout.partial)) renderMap(); else highlight();
+  }
+
+  function graph() {
+    var nodes = new Map(), edges = new Map(), outside = $("outside").checked;
+    var shown = data.objects.filter(mapFilter());
+    shown.forEach(function (o) { nodes.set(o.id, { id: o.id, name: o.name }); });
+    shown.forEach(function (o) {
+      o.relationships.forEach(function (r) {
+        var target = r.target || r.targetName;
+        if (!nodes.has(target)) { if (!outside || byId.has(target)) return; nodes.set(target, { id: target, name: r.targetName }); }
+        if (target === o.id) return;
+        edges.set([o.id, target].sort().join("|"), { a: nodes.get(o.id), b: nodes.get(target) });
+      });
+    });
+    return { partial: shown.some(function (o) { return o.kind !== "major"; }), nodes: Array.from(nodes.values()), edges: Array.from(edges.values()) };
+  }
+
+  // Deterministic force layout: the same schema always produces the same picture.
+  function arrange(g) {
+    var n = g.nodes.length, radius = 70 * Math.sqrt(n) + 60;
+    g.nodes.forEach(function (node, i) { var a = i * 2.39996, r = radius * Math.sqrt((i + 0.5) / n); node.x = Math.cos(a) * r * 1.5; node.y = Math.sin(a) * r; });
+    var rounds = n > 250 ? 120 : 300;
+    for (var step = 0; step < rounds; step++) {
+      var heat = 30 * (1 - step / rounds) + 1;
+      g.nodes.forEach(function (p) { p.dx = -p.x * 0.012; p.dy = -p.y * 0.02; });
+      for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
+        var p = g.nodes[i], q = g.nodes[j], dx = (p.x - q.x) / 1.7, dy = p.y - q.y, d2 = dx * dx + dy * dy + 1, f = 9000 / d2;
+        p.dx += dx * f * 0.1; p.dy += dy * f * 0.1; q.dx -= dx * f * 0.1; q.dy -= dy * f * 0.1;
+      }
+      g.edges.forEach(function (e) { var x = (e.b.x - e.a.x) * 0.02, y = (e.b.y - e.a.y) * 0.02; e.a.dx += x; e.a.dy += y; e.b.dx -= x; e.b.dy -= y; });
+      g.nodes.forEach(function (p) { var len = Math.hypot(p.dx, p.dy) || 1, move = Math.min(len, heat); p.x += p.dx / len * move; p.y += p.dy / len * move; });
+    }
+    for (var pass = 0; pass < 80; pass++) {
+      var moved = false;
+      for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
+        var s = g.nodes[a], t = g.nodes[b], ox = 165 - Math.abs(s.x - t.x), oy = 44 - Math.abs(s.y - t.y);
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        if (oy < ox) { var sy = (s.y < t.y ? -1 : 1) * oy / 2; s.y += sy; t.y -= sy; } else { var sx = (s.x < t.x ? -1 : 1) * ox / 2; s.x += sx; t.x -= sx; }
+      }
+      if (!moved) break;
+    }
+    return g;
+  }
+
+  function place() { var g = $("canvas").firstChild; if (g) g.setAttribute("transform", "translate(" + view.x + "," + view.y + ") scale(" + view.k + ")"); }
+  function fit() {
+    var box = $("canvas").getBoundingClientRect();
+    if (!layout || !layout.nodes.length || !box.width) return;
+    var xs = layout.nodes.map(function (n) { return n.x; }), ys = layout.nodes.map(function (n) { return n.y; });
+    var x0 = Math.min.apply(null, xs) - 90, x1 = Math.max.apply(null, xs) + 90, y0 = Math.min.apply(null, ys) - 30, y1 = Math.max.apply(null, ys) + 30, top = 56;
+    view.k = Math.min(box.width / (x1 - x0), (box.height - top) / (y1 - y0), 1.4);
+    view.x = box.width / 2 - (x0 + x1) / 2 * view.k; view.y = top + (box.height - top) / 2 - (y0 + y1) / 2 * view.k;
+    place();
+  }
+  function zoom(factor, cx, cy) { var k = Math.min(4, Math.max(0.05, view.k * factor)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; place(); }
+  function zoomCenter(factor) { var box = $("canvas").getBoundingClientRect(); zoom(factor, box.width / 2, box.height / 2); }
+
+  function renderMap() {
+    layout = arrange(graph());
+    var root = svg("g");
+    layout.edges.forEach(function (e) { e.line = svg("line", { class: "edge", x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y }); root.append(e.line); });
+    layout.nodes.forEach(function (n) { n.box = nodeBox(n.x, n.y, 150, n); n.box.dataset.id = n.id; root.append(n.box); });
+    $("canvas").replaceChildren(root);
+    if (selected && !layout.nodes.some(function (n) { return n.id === selected; })) selected = null;
+    fit(); highlight();
+  }
+
+  function highlight() {
+    var near = new Set([selected]);
+    layout.edges.forEach(function (e) { if (e.a.id === selected) near.add(e.b.id); if (e.b.id === selected) near.add(e.a.id); });
+    layout.edges.forEach(function (e) { var on = e.a.id === selected || e.b.id === selected; e.line.classList.toggle("active", !!selected && on); e.line.classList.toggle("faded", !!selected && !on); });
+    layout.nodes.forEach(function (n) { n.box.classList.toggle("faded", !!selected && !near.has(n.id)); n.box.classList.toggle("current", n.id === selected); });
+    var o = byId.get(selected), node = layout.nodes.find(function (n) { return n.id === selected; });
+    $("details").hidden = !node;
+    $("hint").hidden = !!node || !($("kind-supporting").checked || $("kind-lookup").checked);
+    if (!node) return;
+    var parts = [el("h2", {}, node.name)];
+    if (o) {
+      var required = o.fields.filter(function (f) { return f.required; });
+      parts.push(el("p", { class: "muted" }, count(o.fields.length, "field") + ", " + count(near.size - 1, "related object")));
+      var shown = mapFilter(), hidden = neighborsOf(o).filter(function (n) { return byId.has(n.id) && !shown(byId.get(n.id)); }).length;
+      if (hidden) parts.push(el("p", { class: "muted" }, count(hidden, "more related object") + ": turn on Supporting or Lookups to see them"));
+      parts.push(el("strong", {}, "Required fields"), el("ul", {}, required.length ? required.map(function (f) { return el("li", {}, f.name + " (" + f.type + ")"); }) : [el("li", { class: "muted" }, "none")]));
+      parts.push(el("button", { onclick: function () { open(o.id); } }, "Open object"));
+    } else parts.push(el("p", { class: "muted" }, "This object is not included in this file."));
+    $("details").replaceChildren.apply($("details"), parts);
+  }
+
+  function wireCanvas() {
+    var canvas = $("canvas"), drag = null;
+    canvas.addEventListener("pointerdown", function (e) { var node = e.target.closest(".node"); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, id: node && node.dataset.id, moved: false }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointermove", function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) drag.moved = true; if (drag.moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; place(); } });
+    canvas.addEventListener("pointerup", function () { if (drag && !drag.moved) select(drag.id === selected ? null : drag.id || null); drag = null; });
+    canvas.addEventListener("pointercancel", function () { drag = null; });
+    canvas.addEventListener("wheel", function (e) { e.preventDefault(); var box = canvas.getBoundingClientRect(); zoom(Math.exp(-e.deltaY * 0.0015), e.clientX - box.left, e.clientY - box.top); }, { passive: false });
+  }
+
+  // Spreadsheets run cells that start with these characters as formulas.
+  function cell(value) { var text = String(value); if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; }
+  function toCsv(rows) {
+    var head = ["Object", "Kind", "Field", "Display name", "Type", "Size", "Required", "Read-only", "Calculated", "Validated", "Description", "Target field", "Mapping notes"];
+    return "\ufeff" + [head].concat(rows).map(function (row) { return row.map(cell).join(","); }).join("\r\n") + "\r\n";
+  }
+  function fieldRows(o, fields) { return fields.map(function (f) { return [o.name, o.kind, f.name, f.displayName, f.type, f.size, f.required ? "yes" : "no", f.readOnly ? "yes" : "no", f.calculated ? "yes" : "no", f.validated ? "yes" : "no", f.description, "", ""]; }); }
+  function download(name, rows) {
+    var url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv" }));
+    el("a", { href: url, download: name.replace(/[\\/:*?"<>|]/g, "_") + ".csv" }).click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+
+  function route() {
+    var hash = location.hash.slice(1), onMap = hash === "map";
+    if (hash.slice(0, 2) === "o=") current = byId.get(decodeURIComponent(hash.slice(2))) || current;
+    if (current && !onMap) opened.add(current.kind);
+    $("object").hidden = onMap || !current; $("map").hidden = !onMap;
+    $("show-object").setAttribute("aria-pressed", String(!onMap)); $("show-map").setAttribute("aria-pressed", String(onMap));
+    renderList();
+    if (onMap) { if (!layout) renderMap(); else fit(); } else if (current) { renderObject(); document.querySelector("main").scrollTop = 0; }
+  }
+
+  $("summary").textContent = data.host + " · " + new Date(data.generatedAt).toLocaleString() + " · " + count(data.objects.length, "object");
+  if (data.failed.length) {
+    $("failed").hidden = false; $("failed").textContent = count(data.failed.length, "object") + " could not be read";
+    var list = el("div", { class: "box", style: "position:absolute;z-index:2;top:52px;left:16px;right:16px;max-height:50vh;padding:12px 16px", hidden: "" }, data.failed.map(function (f) { return el("p", {}, [el("strong", {}, f.businessObject + ": "), f.error]); }));
+    document.body.append(list); $("failed").addEventListener("click", function () { list.hidden = !list.hidden; });
+  }
+  $("search").addEventListener("input", function () { renderList(); if (current) renderFields(); });
+  ["required", "writable", "type"].forEach(function (id) { $(id).addEventListener("change", renderFields); });
+  ["kind-supporting", "kind-lookup", "outside"].forEach(function (id) { $(id).addEventListener("change", renderMap); });
+  $("outside-label").hidden = !data.objects.some(function (o) { return o.relationships.some(function (r) { return !byId.has(r.target); }); });
+  ["fields", "links"].forEach(function (name) { $("tab-" + name).addEventListener("click", function () { pane = name; renderObject(); }); }); $("fit").addEventListener("click", fit);
+  $("zoom-in").addEventListener("click", function () { zoomCenter(1.3); }); $("zoom-out").addEventListener("click", function () { zoomCenter(1 / 1.3); });
+  $("show-object").addEventListener("click", function () { if (current) open(current.id); }); $("show-map").addEventListener("click", function () { location.hash = "map"; });
+  $("csv").addEventListener("click", function () { download(current.name, fieldRows(current, visibleFields())); });
+  $("csv-all").addEventListener("click", function () { download("cherwell-schema", data.objects.flatMap(function (o) { return fieldRows(o, o.fields); })); });
+  window.addEventListener("hashchange", route);
+  wireCanvas(); route();
+})();
+`;

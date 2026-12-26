@@ -2,6 +2,7 @@ import { Attachments } from "./attachments.js";
 import type { CherwellClient } from "./client.js";
 import { Directory } from "./directory.js";
 import { CherwellApiError } from "./errors.js";
+import type { BusinessObjectSchema } from "./schema-map.js";
 import { SavedSearches } from "./saved-searches.js";
 
 export interface BusObSummary {
@@ -141,6 +142,13 @@ export class CherwellApi {
       this.templateCache.set(busObId, template);
     }
     return template;
+  }
+
+  /** Field definitions and relationships; richer than the template, which only serves record creation. */
+  async getSchema(busObId: string): Promise<BusinessObjectSchema> {
+    return this.client.request<BusinessObjectSchema>(
+      `api/V1/getbusinessobjectschema/busobid/${encodeURIComponent(busObId)}?includerelationships=true`
+    );
   }
 
   async getBusinessObject(busObId: string, id: { recId?: string; publicId?: string }): Promise<BusinessObjectRecord> {

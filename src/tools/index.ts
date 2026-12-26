@@ -4,6 +4,7 @@ import { registerAttachmentTools } from "./attachments.js";
 import { registerDirectoryTools } from "./directory.js";
 import { registerProfileTools } from "./profiles.js";
 import { registerRecordTools } from "./records.js";
+import { registerSchemaTools } from "./schema.js";
 import { registerSearchTools } from "./searches.js";
 import type { ToolContext, ToolOptions } from "./shared.js";
 
@@ -14,4 +15,5 @@ export function registerTools(server: McpServer, api: CherwellApi, options: Tool
   registerAttachmentTools(context);
   registerDirectoryTools(context);
   registerProfileTools(context);
+  registerSchemaTools(context);
 }
