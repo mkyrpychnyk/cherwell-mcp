@@ -68,9 +68,9 @@ th { color:var(--muted); font-size:12px; font-weight:500; white-space:nowrap; } 
 .tools { position:absolute; top:16px; left:16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .tools label { padding:6px 12px; border-radius:9px; background:var(--control); font-weight:500; }
 #details { position:absolute; top:16px; right:16px; width:300px; max-height:calc(100% - 32px); padding:20px; border-radius:16px; box-shadow:0 12px 40px #0003; } #details h2 { font-size:19px; letter-spacing:-.015em; } #details ul { margin:6px 0 12px; padding-left:18px; }
 svg { display:block; } svg text { fill:var(--text); font-size:12px; } svg .count { stroke:var(--card); stroke-width:5px; paint-order:stroke; }
-svg .edge { fill:none; stroke:var(--muted); stroke-opacity:.45; } svg .edge.active { stroke:var(--accent); stroke-opacity:1; stroke-width:2; } svg .membership { stroke-dasharray:4 4; }
+svg .edge { fill:none; stroke:var(--muted); stroke-opacity:.45; } svg .edge.active { stroke:var(--accent); stroke-opacity:1; stroke-width:2; } svg .frame { fill:var(--hover); stroke:var(--edge); stroke-dasharray:4 4; }
 svg .node rect { fill:var(--card); stroke:var(--line); stroke-width:1.5; } svg .node.major rect { stroke:var(--edge); } svg .node.outside rect { stroke-dasharray:4 3; } svg .node.known { cursor:pointer; } svg .node.known:hover rect { stroke:var(--accent); }
-svg .node.current rect { fill:var(--primary); stroke:var(--primary); } svg .node.current text { fill:var(--on-primary); font-weight:600; } svg .faded { opacity:.12; }
+svg .node.current rect { fill:var(--primary); stroke:var(--primary); } svg .node.current text { fill:var(--on-primary); font-weight:600; } svg .faded { opacity:.12; } svg .edge.faded { opacity:.05; }
 @media (max-width:760px) { body { grid-template:auto 35vh 1fr / 1fr; } main { border-left:0; border-radius:0; } #object { padding:20px 16px 32px; } }
 `;
 
@@ -301,6 +301,21 @@ const SCRIPT = String.raw`
     ids.delete(box.id);
     return ids;
   }
+  // Selecting the leader of an expanded group stands for the whole group.
+  function focusOf(id) {
+    if (!expandedGroups.has(id)) return byId.has(id) ? [byId.get(id)] : [];
+    return data.objects.filter(function (o) {
+      if (boxOf(o) !== o) return false;
+      for (var up = o; up; up = byId.get(up.parent)) if (up.id === id) return true;
+      return false;
+    });
+  }
+  function linkedToFocus(id) {
+    var focus = focusOf(id), ids = new Set();
+    focus.forEach(function (o) { linkedTo(o).forEach(function (other) { ids.add(other); }); });
+    focus.forEach(function (o) { ids.delete(o.id); });
+    return ids;
+  }
   function setExpanded(leader, expand) {
     if (expand) expandedGroups.add(leader.id); else expandedGroups.delete(leader.id);
     selected = leader.id; renderMap();
@@ -310,7 +325,7 @@ const SCRIPT = String.raw`
   // Without major objects in the file there is nothing to declutter, so everything is shown.
   function shownBoxes() {
     var hasMajor = data.objects.some(function (o) { return o.kind === "major"; });
-    var near = byId.has(selected) ? linkedTo(byId.get(selected)) : new Set(), depends = false;
+    var near = linkedToFocus(selected), depends = false;
     function shown(o) {
       if (!hasMajor || o.kind === "major") return true;
       if (byId.has(o.parent) && shown(byId.get(o.parent))) return true;
@@ -329,26 +344,70 @@ const SCRIPT = String.raw`
   function graph() {
     var nodes = new Map(), edges = new Map(), outside = $("outside").checked;
     var shown = shownBoxes();
-    shown.boxes.forEach(function (o) { var inside = contentOf(o).length - 1; nodes.set(o.id, { id: o.id, name: o.name, suffix: inside ? " (" + inside + ")" : "" }); });
+    shown.boxes.forEach(function (o) { var inside = contentOf(o).length - 1; nodes.set(o.id, { id: o.id, name: o.name, cluster: rootOf(o).id, suffix: inside ? " (" + inside + ")" : "" }); });
     data.objects.forEach(function (o) {
       var from = boxOf(o).id;
       if (!nodes.has(from)) return;
       o.relationships.forEach(function (r) {
         var target = byId.has(r.target) ? boxOf(byId.get(r.target)).id : r.target || r.targetName;
-        if (!nodes.has(target)) { if (!outside || byId.has(target)) return; nodes.set(target, { id: target, name: r.targetName }); }
-        if (target === from) return;
+        if (!nodes.has(target)) { if (!outside || byId.has(target)) return; nodes.set(target, { id: target, name: r.targetName, cluster: target }); }
+        // Links inside an expanded group would run behind its boxes; the object view lists them.
+        if (nodes.get(target).cluster === nodes.get(from).cluster) return;
         edges.set([from, target].sort().join("|"), { a: nodes.get(from), b: nodes.get(target) });
       });
-    });
-    shown.boxes.forEach(function (o) {
-      var key = [o.id, o.parent].sort().join("|");
-      if (nodes.has(o.parent) && !edges.has(key)) edges.set(key, { a: nodes.get(o.parent), b: nodes.get(o.id), membership: true });
     });
     return { partial: shown.dependsOnSelection, nodes: Array.from(nodes.values()), edges: Array.from(edges.values()) };
   }
 
+  // An expanded group is laid out as one block: the leader on top, its members in columns below.
+  function blocksOf(g) {
+    var blocks = new Map();
+    g.nodes.forEach(function (n) { if (!blocks.has(n.cluster)) blocks.set(n.cluster, { items: [] }); n.block = blocks.get(n.cluster); if (n.id === n.cluster) n.block.items.unshift(n); else n.block.items.push(n); });
+    blocks.forEach(function (b) {
+      var members = b.items.length - 1, columns = Math.ceil(members / 24) || 1, rows = Math.ceil(members / columns);
+      b.width = columns * 170; b.height = (rows + 1) * 42;
+      b.items.forEach(function (n, i) {
+        n.dx0 = i ? ((i - 1) % columns - (columns - 1) / 2) * 170 : 0;
+        n.dy0 = (i ? Math.floor((i - 1) / columns) + 1 : 0) * 42 - rows * 21;
+      });
+    });
+    return Array.from(blocks.values());
+  }
+
   // Deterministic force layout: the same schema always produces the same picture.
-  function arrange(g) {
+  function arrange(map) {
+    map.blocks = blocksOf(map);
+    var grouped = Array.from(expandedGroups).reverse().map(function (id) { return map.blocks.find(function (b) { return b.items.length > 1 && b.items.some(function (n) { return n.id === id; }); }); });
+    map.main = grouped.find(Boolean);
+    if (map.main) surround(map); else spread({ nodes: map.blocks, edges: map.edges.map(function (e) { return { a: e.a.block, b: e.b.block }; }) });
+    map.nodes.forEach(function (n) { n.x = n.block.x + n.dx0; n.y = n.block.y + n.dy0; });
+    return map;
+  }
+
+  // Puts the most recently expanded group in the middle and everything linked to it in columns on both sides,
+  // each object near the members it is linked to. Objects without links to the group go below.
+  function surround(map) {
+    var main = map.main, sides = [{ sign: -1, height: 0, blocks: [] }, { sign: 1, height: 0, blocks: [] }], rest = [];
+    main.x = main.y = 0;
+    map.blocks.forEach(function (b) { b.pulls = []; });
+    map.edges.forEach(function (e) { if (e.a.block === main) e.b.block.pulls.push(e.a.dy0); if (e.b.block === main) e.a.block.pulls.push(e.b.dy0); });
+    map.blocks.forEach(function (b) { if (b !== main) { if (b.pulls.length) b.pull = b.pulls.reduce(function (x, y) { return x + y; }) / b.pulls.length; else rest.push(b); } });
+    map.blocks.filter(function (b) { return b !== main && b.pulls.length; }).sort(function (a, b) { return a.pull - b.pull; }).forEach(function (b) {
+      var side = sides[1].height < sides[0].height ? sides[1] : sides[0];
+      side.blocks.push(b); side.height += b.height + 12;
+    });
+    sides.forEach(function (side) {
+      var widest = Math.max.apply(null, side.blocks.map(function (b) { return b.width; }).concat(170)), y = -side.height / 2;
+      side.blocks.forEach(function (b) { b.x = side.sign * (main.width / 2 + 190 + widest / 2); b.y = y + b.height / 2; y += b.height + 12; });
+    });
+    var bottom = Math.max(main.height, sides[0].height, sides[1].height) / 2 + 40, x = 0, tallest = 0, limit = main.width + 720;
+    rest.forEach(function (b) {
+      if (x && x + b.width > limit) { x = 0; bottom += tallest + 12; tallest = 0; }
+      b.x = x + b.width / 2 - limit / 2; b.y = bottom + b.height / 2; x += b.width + 12; tallest = Math.max(tallest, b.height);
+    });
+  }
+
+  function spread(g) {
     var n = g.nodes.length, radius = 70 * Math.sqrt(n) + 60;
     g.nodes.forEach(function (node, i) { var a = i * 2.39996, r = radius * Math.sqrt((i + 0.5) / n); node.x = Math.cos(a) * r * 1.5; node.y = Math.sin(a) * r; });
     var rounds = n > 250 ? 120 : 300;
@@ -381,28 +440,60 @@ const SCRIPT = String.raw`
     if (!layout || !layout.nodes.length || !box.width) return;
     var xs = layout.nodes.map(function (n) { return n.x; }), ys = layout.nodes.map(function (n) { return n.y; });
     var x0 = Math.min.apply(null, xs) - 90, x1 = Math.max.apply(null, xs) + 90, y0 = Math.min.apply(null, ys) - 30, y1 = Math.max.apply(null, ys) + 30, top = 56;
-    view.k = Math.min(box.width / (x1 - x0), (box.height - top) / (y1 - y0), 1.4);
-    view.x = box.width / 2 - (x0 + x1) / 2 * view.k; view.y = top + (box.height - top) / 2 - (y0 + y1) / 2 * view.k;
+    // Keep boxes from hiding under the details panel when there is room beside it.
+    var free = box.width - (!$("details").hidden && box.width > 700 ? 316 : 0);
+    view.k = Math.min(free / (x1 - x0), (box.height - top) / (y1 - y0), 1.4);
+    view.x = free / 2 - (x0 + x1) / 2 * view.k; view.y = top + (box.height - top) / 2 - (y0 + y1) / 2 * view.k;
     place();
   }
   function zoom(factor, cx, cy) { var k = Math.min(4, Math.max(0.05, view.k * factor)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; place(); }
   function zoomCenter(factor) { var box = $("canvas").getBoundingClientRect(); zoom(factor, box.width / 2, box.height / 2); }
 
+  // Links of the group in the middle run from side to side, so it stays clear which member they belong to.
+  function edgePath(e) {
+    if (layout.main && e.a.x === e.b.x) {
+      // Both boxes are in the same side column: bow towards the middle instead of running behind the boxes between them.
+      var inward = e.a.x < 0 ? 1 : -1, edge = e.a.x + inward * 75, bow = edge + inward * Math.min(120, 30 + Math.abs(e.a.y - e.b.y) / 4);
+      return "M" + edge + "," + e.a.y + "C" + bow + "," + e.a.y + " " + bow + "," + e.b.y + " " + edge + "," + e.b.y;
+    }
+    if (e.a.block !== layout.main && e.b.block !== layout.main) return "M" + e.a.x + "," + e.a.y + "L" + e.b.x + "," + e.b.y;
+    var left = e.a.x < e.b.x ? e.a : e.b, right = left === e.a ? e.b : e.a, x1 = left.x + 75, x2 = right.x - 75, middle = (x1 + x2) / 2;
+    return "M" + x1 + "," + left.y + "C" + middle + "," + left.y + " " + middle + "," + right.y + " " + x2 + "," + right.y;
+  }
+
   function renderMap() {
     layout = arrange(graph());
     var root = svg("g");
-    layout.edges.forEach(function (e) { e.line = svg("line", { class: "edge" + (e.membership ? " membership" : ""), x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y }); root.append(e.line); });
-    layout.nodes.forEach(function (n) { n.box = nodeBox(n.x, n.y, 150, n); n.box.dataset.id = n.id; root.append(n.box); });
+    layout.blocks.forEach(function (b) {
+      if (b.items.length > 1) root.append(svg("rect", { class: "frame", x: b.x - b.width / 2 - 8, y: b.y - b.height / 2 - 8, width: b.width + 16, height: b.height + 16, rx: 16 }));
+    });
+    layout.edges.forEach(function (e) { e.line = svg("path", { class: "edge", d: edgePath(e) }); root.append(e.line); });
+    layout.nodes.forEach(function (n) { n.box = nodeBox(n.x, n.y, 150, n); n.box.dataset.id = n.id; root.append(n.box);
+      // Pointing at a member singles out its own links while the whole group is selected.
+      n.box.addEventListener("pointerenter", function () { if (n.id !== selected && focusOf(selected).some(function (o) { return o.id === n.id; })) paint(new Set([n.id])); });
+      n.box.addEventListener("pointerleave", function () { paint(focusIds()); });
+    });
     $("canvas").replaceChildren(root);
     if (selected && !layout.nodes.some(function (n) { return n.id === selected; })) selected = null;
-    fit(); highlight();
+    highlight(); fit();
+  }
+
+  function focusIds() { var focus = focusOf(selected); return new Set(focus.length ? focus.map(function (o) { return o.id; }) : selected ? [selected] : []); }
+  // Highlights the links of the given boxes and returns the boxes at their other ends.
+  function paint(focus) {
+    var near = new Set();
+    layout.edges.forEach(function (e) {
+      var on = focus.has(e.a.id) || focus.has(e.b.id);
+      if (on) { near.add(e.a.id); near.add(e.b.id); }
+      e.line.classList.toggle("active", on); e.line.classList.toggle("faded", !!selected && !on);
+    });
+    focus.forEach(function (id) { near.delete(id); });
+    layout.nodes.forEach(function (n) { n.box.classList.toggle("faded", !!selected && !near.has(n.id) && !focus.has(n.id)); n.box.classList.toggle("current", n.id === selected); });
+    return near;
   }
 
   function highlight() {
-    var near = new Set([selected]);
-    layout.edges.forEach(function (e) { if (e.a.id === selected) near.add(e.b.id); if (e.b.id === selected) near.add(e.a.id); });
-    layout.edges.forEach(function (e) { var on = e.a.id === selected || e.b.id === selected; e.line.classList.toggle("active", !!selected && on); e.line.classList.toggle("faded", !!selected && !on); });
-    layout.nodes.forEach(function (n) { n.box.classList.toggle("faded", !!selected && !near.has(n.id)); n.box.classList.toggle("current", n.id === selected); });
+    var near = paint(focusIds());
     var o = byId.get(selected), node = layout.nodes.find(function (n) { return n.id === selected; });
     $("details").hidden = !node;
     $("hint").hidden = !!node || !($("kind-supporting").checked || $("kind-lookup").checked);
@@ -410,13 +501,16 @@ const SCRIPT = String.raw`
     var parts = [el("h2", {}, o ? o.name : node.name)];
     if (o) {
       var required = o.fields.filter(function (f) { return f.required; });
-      parts.push(el("p", { class: "muted" }, count(o.fields.length, "field") + ", " + count(layout.edges.filter(function (e) { return !e.membership && (e.a.id === selected || e.b.id === selected); }).length, "related object")));
-      var drawn = new Set(layout.nodes.map(function (n) { return n.id; })), hidden = Array.from(linkedTo(o)).filter(function (id) { return !drawn.has(id); }).length;
+      parts.push(el("p", { class: "muted" }, count(o.fields.length, "field") + ", " + count(near.size, "related object") + (expandedGroups.has(o.id) ? " outside the group" : "")));
+      var drawn = new Set(layout.nodes.map(function (n) { return n.id; })), hidden = Array.from(linkedToFocus(o.id)).filter(function (id) { return !drawn.has(id); }).length;
       if (hidden) parts.push(el("p", { class: "muted" }, count(hidden, "more related object") + ": turn on Supporting or Lookups to see them"));
       if (membersOf(o).length) {
         var expand = !expandedGroups.has(o.id);
         parts.push(el("button", { id: "expand", onclick: function () { setExpanded(o, expand); } }, expand ? "Expand group on map" : "Collapse group on map"));
-        parts.push(el("p", {}, el("strong", {}, count(membersOf(o).length, "group member"))), el("ul", {}, membersOf(o).map(function (m) { return el("li", {}, el("button", { class: "link", onclick: function () { open(m.id); } }, m.name)); })));
+        parts.push(el("p", {}, el("strong", {}, count(membersOf(o).length, "group member"))), el("ul", {}, membersOf(o).map(function (m) { 
+          var links = layout.edges.filter(function (e) { return e.a.id === m.id || e.b.id === m.id; }).length;
+          return el("li", {}, [el("button", { class: "link", onclick: function () { open(m.id); } }, m.name), el("span", { class: "muted" }, expand ? "" : " " + count(links, "link"))]);
+        })));
       }
       if (byId.has(o.parent)) parts.push(el("p", {}, el("button", { onclick: function () { setExpanded(byId.get(o.parent), false); } }, "Collapse into " + byId.get(o.parent).name)));
       parts.push(el("strong", {}, "Required fields"), el("ul", {}, required.length ? required.map(function (f) { return el("li", {}, label(f) + " (" + f.type + ")"); }) : [el("li", { class: "muted" }, "none")]));
