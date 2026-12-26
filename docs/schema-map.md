@@ -14,10 +14,10 @@ Full size: [light](images/system-map-light.png) · [dark](images/system-map-dark
 
 ## Trace links of a group
 
-Expand a group to see the links of each member to objects outside the group. Point at a member to single out its links, or
-choose it in the panel to open its relationships.
+Expand a group to see its members and their links to objects outside the group. Select a member, here Server, to keep only
+its links in focus. **Open object** shows its fields and relationships.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="images/group-map-light.png"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded and Server selected: only its links to Change Request, SLA, Service and Problem stand out" src="images/group-map-light.png"></picture>
 
 Full size: [light](images/group-map-light.png) · [dark](images/group-map-dark.png)
 

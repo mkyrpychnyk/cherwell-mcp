@@ -30,9 +30,9 @@ your own words, and it looks up the answer for you:
 
 ### Explore it yourself
 
-<a href="docs/schema-map.md#trace-links-of-a-group"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="docs/images/group-map-light.png"></picture></a>
+<a href="docs/schema-map.md#trace-links-of-a-group"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded and Server selected: only its links to Change Request, SLA, Service and Problem stand out" src="docs/images/group-map-light.png"></picture></a>
 
-*Which objects does a server touch? Expand a group to see the links of each member; point at one to single it out.*
+*What does a server touch? Expand the Configuration Item group and select Server: Change Request, SLA, Service and Problem.*
 
 <table>
 <tr>
