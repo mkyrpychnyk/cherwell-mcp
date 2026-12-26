@@ -509,7 +509,7 @@ const SCRIPT = String.raw`
         parts.push(el("button", { id: "expand", onclick: function () { setExpanded(o, expand); } }, expand ? "Expand group on map" : "Collapse group on map"));
         parts.push(el("p", {}, el("strong", {}, count(membersOf(o).length, "group member"))), el("ul", {}, membersOf(o).map(function (m) { 
           var links = layout.edges.filter(function (e) { return e.a.id === m.id || e.b.id === m.id; }).length;
-          return el("li", {}, [el("button", { class: "link", onclick: function () { open(m.id); } }, m.name), el("span", { class: "muted" }, expand ? "" : " " + count(links, "link"))]);
+          return el("li", {}, [el("button", { class: "link", title: "Open relationships", onclick: function () { pane = "links"; open(m.id); } }, m.name), el("span", { class: "muted" }, expand ? "" : " " + count(links, "link"))]);
         })));
       }
       if (byId.has(o.parent)) parts.push(el("p", {}, el("button", { onclick: function () { setExpanded(byId.get(o.parent), false); } }, "Collapse into " + byId.get(o.parent).name)));
