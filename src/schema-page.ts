@@ -39,6 +39,7 @@ nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel)
 nav input { width:100%; margin-bottom:8px; }
 nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { margin-bottom:6px; }
 .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:14px 0; } .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:7px 12px; } .tabs button[aria-pressed=true] { border-color:var(--accent); font-weight:600; }
+.code { font-family:ui-monospace,Consolas,monospace; font-size:13px; overflow-wrap:anywhere; }
 .toggle { display:inline-flex; } .toggle button { border-radius:0; margin-left:-1px; } .toggle button:first-child { border-radius:6px 0 0 6px; margin-left:0; } .toggle button:last-child { border-radius:0 6px 6px 0; } .toggle button[aria-pressed=true] { position:relative; z-index:1; }
 .desc { color:var(--muted); max-width:75ch; } .chips { display:flex; flex-wrap:wrap; gap:6px 14px; }
 nav button { display:flex; width:100%; justify-content:space-between; gap:8px; border-color:transparent; text-align:left; }
@@ -72,7 +73,7 @@ const BODY = `<header>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
 <div id="pane-fields">
 <div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value, usually against a lookup">Validated</button></div><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
-<div class="box"><table><thead><tr><th>Field</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
+<div class="box"><table><thead><tr><th>Field</th><th>Code</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
 </div>
 <div id="pane-links" hidden>
 <div class="box" id="neighbors"></div>
@@ -201,12 +202,13 @@ const SCRIPT = String.raw`
     calculated: function (f) { return f.calculated || f.autoFill; },
     validated: function (f) { return f.validated; }
   };
+  function label(f) { return f.displayName || f.name; }
   function visibleFields() {
     var q = query(), type = $("type").value, show = SHOW[showing];
     var narrow = q && !current.name.toLowerCase().includes(q) && current.fields.some(function (f) { return hits(f, q); });
     return current.fields.filter(function (f) {
       return (!narrow || hits(f, q)) && (!type || f.type === type) && show(f);
-    }).sort(function (a, b) { return b.required - a.required; });
+    }).sort(function (a, b) { return b.required - a.required || label(a).localeCompare(label(b)); });
   }
 
   function renderFields() {
@@ -214,8 +216,7 @@ const SCRIPT = String.raw`
     $("show").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.show === showing)); });
     $("shown").textContent = fields.length + " of " + current.fields.length + " shown";
     $("fields").replaceChildren.apply($("fields"), fields.map(function (f) {
-      var name = [el("strong", {}, f.name)];
-      if (f.displayName && f.displayName !== f.name) name.push(el("div", { class: "muted" }, f.displayName));
+      var name = [el("strong", {}, label(f))];
       var tags = [];
       if (f.description) name.push(el("div", { class: "desc" }, f.description));
       if (f.required) tags.push(el("span", { class: "tag required" }, "required"));
@@ -223,7 +224,7 @@ const SCRIPT = String.raw`
       if (f.autoFill) tags.push(el("span", { class: "tag", title: "Cherwell fills the value in automatically" }, "auto-fill"));
       if (f.readOnly) tags.push(el("span", { class: "tag" }, "read-only"));
       if (f.validated) tags.push(el("span", { class: "tag", title: "Cherwell checks the value, usually against a lookup" }, "validated"));
-      return el("tr", {}, [el("td", {}, name), el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)]);
+      return el("tr", {}, [el("td", {}, name), el("td", { class: "code" }, f.name), el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)]);
     }));
   }
 
@@ -338,7 +339,7 @@ const SCRIPT = String.raw`
       parts.push(el("p", { class: "muted" }, count(o.fields.length, "field") + ", " + count(near.size - 1, "related object")));
       var shown = mapFilter(), hidden = neighborsOf(o).filter(function (n) { return byId.has(n.id) && !shown(byId.get(n.id)); }).length;
       if (hidden) parts.push(el("p", { class: "muted" }, count(hidden, "more related object") + ": turn on Supporting or Lookups to see them"));
-      parts.push(el("strong", {}, "Required fields"), el("ul", {}, required.length ? required.map(function (f) { return el("li", {}, f.name + " (" + f.type + ")"); }) : [el("li", { class: "muted" }, "none")]));
+      parts.push(el("strong", {}, "Required fields"), el("ul", {}, required.length ? required.map(function (f) { return el("li", {}, label(f) + " (" + f.type + ")"); }) : [el("li", { class: "muted" }, "none")]));
       parts.push(el("button", { onclick: function () { open(o.id); } }, "Open object"));
     } else parts.push(el("p", { class: "muted" }, "This object is not included in this file."));
     $("details").replaceChildren.apply($("details"), parts);
