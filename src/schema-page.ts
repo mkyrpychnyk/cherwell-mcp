@@ -37,6 +37,7 @@ button { cursor:pointer; } button:hover { border-color:var(--accent); } :focus-v
 [aria-pressed=true],[aria-current=true] { background:var(--soft); border-color:var(--accent); }
 nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel); padding:10px; }
 nav input { width:100%; margin-bottom:8px; }
+.title { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; } .title button { flex:none; }
 svg .membership { stroke-dasharray:4 4; }
 .leader { display:flex; } nav .leader .fold { flex:none; width:24px; padding:0; justify-content:center; align-items:center; font-size:15px; } nav .leader button:last-child { flex:1; } .members { margin-left:24px; border-left:1px solid var(--line); padding-left:4px; }
 nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { margin-bottom:6px; }
@@ -71,7 +72,7 @@ const BODY = `<header>
 <nav aria-label="Business objects"><input id="search" type="search" placeholder="Find an object or field" aria-label="Find an object or field"><div id="list"></div></nav>
 <main>
 <section id="object">
-<h2 id="name"></h2><span class="muted" id="counts"></span>
+<div class="title"><div><h2 id="name"></h2><span class="muted" id="counts"></span></div><button id="locate">Show on map</button></div>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button><button id="tab-steps">One-Steps</button></div>
 <div id="pane-fields">
 <div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value">Validated</button></div><label>Type <select id="type"></select></label><label id="group-label">Group <select id="group"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
@@ -458,6 +459,11 @@ const SCRIPT = String.raw`
   ["fields", "links", "steps"].forEach(function (name) { $("tab-" + name).addEventListener("click", function () { pane = name; renderObject(); }); }); $("fit").addEventListener("click", fit);
   $("zoom-in").addEventListener("click", function () { zoomCenter(1.3); }); $("zoom-out").addEventListener("click", function () { zoomCenter(1 / 1.3); });
   $("show-object").addEventListener("click", function () { if (current) open(current.id); }); $("show-map").addEventListener("click", function () { location.hash = "map"; });
+  $("locate").addEventListener("click", function () {
+    // A group member has a box of its own only while its group is expanded.
+    for (var up = current; byId.has(up.parent);) { up = byId.get(up.parent); expandedGroups.add(up.id); }
+    selected = current.id; layout = null; location.hash = "map";
+  });
   $("csv").addEventListener("click", function () { download(current.name, FIELD_HEAD, fieldRows(current, visibleFields())); });
   $("steps-csv").addEventListener("click", function () {
     download(current.name + " One-Steps", ["Object", "One-Step", "Description", "Scope", "Folder"], current.oneSteps.map(function (s) { return [current.name, s.name, s.description, s.scope, s.folder]; }));
