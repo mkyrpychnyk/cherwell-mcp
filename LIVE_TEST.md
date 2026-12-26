@@ -89,6 +89,7 @@ Ask the user for the incident number, search names and login listed in part 1.
 | 3.25 | `get_schema_map` without arguments | Major, supporting and lookup objects included; record the duration and `failed` |
 | 3.26 | Same with `format: "html"`; the user opens the page | Page is usable; the user checks one object against Cherwell |
 | 3.27 | Build a custom page by the returned instructions | Works without reading the whole JSON file into the chat |
+| 3.28 | Ask the user for a few fields they know use an expression, a default value, or neither; compare with `calculated` and `autoFill` in the JSON | Record which kinds each flag covers. If no field in any object has `autoFill`, report that Cherwell may not return it |
 
 ### Object profiles
 

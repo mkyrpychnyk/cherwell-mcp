@@ -14,6 +14,7 @@ export interface SchemaField {
   required?: boolean;
   readOnly?: boolean;
   calculated?: boolean;
+  autoFill?: boolean;
   validated?: boolean;
 }
 
@@ -41,6 +42,7 @@ export interface MapField {
   required: boolean;
   readOnly: boolean;
   calculated: boolean;
+  autoFill: boolean;
   /** Cherwell checks the value, usually against a lookup object. */
   validated: boolean;
 }
@@ -173,6 +175,7 @@ function toMapField(field: SchemaField): MapField {
     required: field.required ?? false,
     readOnly: field.readOnly ?? false,
     calculated: field.calculated ?? false,
+    autoFill: field.autoFill ?? false,
     validated: field.validated ?? false,
   };
 }

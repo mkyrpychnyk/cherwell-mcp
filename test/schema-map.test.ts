@@ -22,7 +22,7 @@ const incident = {
   name: "Incident",
   fieldDefinitions: [
     { name: "Status", displayName: "Status", type: "Text", maximumSize: "30", required: true },
-    { name: "Cost", type: "Number", wholeDigits: 8, decimalDigits: 2, maximumSize: "0", calculated: true, readOnly: true },
+    { name: "Cost", type: "Number", wholeDigits: 8, decimalDigits: 2, maximumSize: "0", calculated: true, autoFill: true, readOnly: true },
   ],
   relationships: [
     { relationshipId: "r1", displayName: "Incident has Tasks", cardinality: "OneToMany", target: "WorkTask" },
@@ -65,8 +65,8 @@ describe("get_schema_map", () => {
 
     const [first] = pageData(await readFile(result.page, "utf8")).objects;
     expect(first.fields).toEqual([
-      { name: "Cost", displayName: "", description: "", type: "Number", size: "8.2", required: false, readOnly: true, calculated: true, validated: false },
-      { name: "Status", displayName: "Status", description: "", type: "Text", size: "30", required: true, readOnly: false, calculated: false, validated: false },
+      { name: "Cost", displayName: "", description: "", type: "Number", size: "8.2", required: false, readOnly: true, calculated: true, autoFill: true, validated: false },
+      { name: "Status", displayName: "Status", description: "", type: "Text", size: "30", required: true, readOnly: false, calculated: false, autoFill: false, validated: false },
     ]);
     expect(first.relationships.map(({ target, targetName }) => [target, targetName])).toEqual([
       [TASK, "Work Task"],
@@ -158,7 +158,7 @@ describe("formatCardinality", () => {
 
 describe("schemaDiagram", () => {
   const field = (name: string, required = false) => ({
-    name, displayName: "", description: "", type: "Text", size: "", required, readOnly: false, calculated: false, validated: false,
+    name, displayName: "", description: "", type: "Text", size: "", required, readOnly: false, calculated: false, autoFill: false, validated: false,
   });
   const link = (target: string, targetName: string, cardinality: string, targetKind: MapObject["kind"] = "major") => ({
     name: "r", description: "", cardinality, target, targetName, targetKind,

@@ -70,7 +70,7 @@ const BODY = `<header>
 <h2 id="name"></h2><span class="muted" id="counts"></span>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
 <div id="pane-fields">
-<div class="bar"><label><input type="checkbox" id="required"> Required only</label><label><input type="checkbox" id="writable"> Hide calculated and read-only</label><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
+<div class="bar"><label>Show <select id="show"><option value="all">All</option><option value="required">Required</option><option value="editable">Editable</option><option value="calculated">Calculated</option></select></label><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
 <div class="box"><table><thead><tr><th>Field</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
 </div>
 <div id="pane-links" hidden>
@@ -193,11 +193,17 @@ const SCRIPT = String.raw`
     $("neighbors").replaceChildren(root);
   }
 
+  var SHOW = {
+    all: function () { return true; },
+    required: function (f) { return f.required; },
+    editable: function (f) { return !f.readOnly && !f.calculated; },
+    calculated: function (f) { return f.calculated || f.autoFill; }
+  };
   function visibleFields() {
-    var q = query(), type = $("type").value;
+    var q = query(), type = $("type").value, show = SHOW[$("show").value];
     var narrow = q && !current.name.toLowerCase().includes(q) && current.fields.some(function (f) { return hits(f, q); });
     return current.fields.filter(function (f) {
-      return (!narrow || hits(f, q)) && (!type || f.type === type) && (!$("required").checked || f.required) && (!$("writable").checked || !(f.readOnly || f.calculated));
+      return (!narrow || hits(f, q)) && (!type || f.type === type) && show(f);
     }).sort(function (a, b) { return b.required - a.required; });
   }
 
@@ -211,6 +217,7 @@ const SCRIPT = String.raw`
       if (f.description) name.push(el("div", { class: "desc" }, f.description));
       if (f.required) tags.push(el("span", { class: "tag required" }, "required"));
       if (f.calculated) tags.push(el("span", { class: "tag" }, "calculated"));
+      if (f.autoFill) tags.push(el("span", { class: "tag", title: "Cherwell fills the value in automatically" }, "auto-fill"));
       if (f.readOnly) tags.push(el("span", { class: "tag" }, "read-only"));
       if (f.validated) tags.push(el("span", { class: "tag", title: "Cherwell checks the value, usually against a lookup" }, "validated"));
       return el("tr", {}, [el("td", {}, name), el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)]);
@@ -346,10 +353,10 @@ const SCRIPT = String.raw`
   // Spreadsheets run cells that start with these characters as formulas.
   function cell(value) { var text = String(value); if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; }
   function toCsv(rows) {
-    var head = ["Object", "Kind", "Field", "Display name", "Type", "Size", "Required", "Read-only", "Calculated", "Validated", "Description", "Target field", "Mapping notes"];
+    var head = ["Object", "Kind", "Field", "Display name", "Type", "Size", "Required", "Read-only", "Calculated", "Auto-fill", "Validated", "Description", "Target field", "Mapping notes"];
     return "\ufeff" + [head].concat(rows).map(function (row) { return row.map(cell).join(","); }).join("\r\n") + "\r\n";
   }
-  function fieldRows(o, fields) { return fields.map(function (f) { return [o.name, o.kind, f.name, f.displayName, f.type, f.size, f.required ? "yes" : "no", f.readOnly ? "yes" : "no", f.calculated ? "yes" : "no", f.validated ? "yes" : "no", f.description, "", ""]; }); }
+  function fieldRows(o, fields) { return fields.map(function (f) { return [o.name, o.kind, f.name, f.displayName, f.type, f.size, f.required ? "yes" : "no", f.readOnly ? "yes" : "no", f.calculated ? "yes" : "no", f.autoFill ? "yes" : "no", f.validated ? "yes" : "no", f.description, "", ""]; }); }
   function download(name, rows) {
     var url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv" }));
     el("a", { href: url, download: name.replace(/[\\/:*?"<>|]/g, "_") + ".csv" }).click();
@@ -373,7 +380,7 @@ const SCRIPT = String.raw`
     document.body.append(list); $("failed").addEventListener("click", function () { list.hidden = !list.hidden; });
   }
   $("search").addEventListener("input", function () { renderList(); if (current) renderFields(); });
-  ["required", "writable", "type"].forEach(function (id) { $(id).addEventListener("change", renderFields); });
+  ["show", "type"].forEach(function (id) { $(id).addEventListener("change", renderFields); });
   ["kind-supporting", "kind-lookup", "outside"].forEach(function (id) { $(id).addEventListener("change", renderMap); });
   $("outside-label").hidden = !data.objects.some(function (o) { return o.relationships.some(function (r) { return !byId.has(r.target); }); });
   ["fields", "links"].forEach(function (name) { $("tab-" + name).addEventListener("click", function () { pane = name; renderObject(); }); }); $("fit").addEventListener("click", fit);
