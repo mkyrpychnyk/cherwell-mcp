@@ -39,6 +39,7 @@ nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel)
 nav input { width:100%; margin-bottom:8px; }
 nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { margin-bottom:6px; }
 .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:14px 0; } .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:7px 12px; } .tabs button[aria-pressed=true] { border-color:var(--accent); font-weight:600; }
+.toggle { display:inline-flex; } .toggle button { border-radius:0; margin-left:-1px; } .toggle button:first-child { border-radius:6px 0 0 6px; margin-left:0; } .toggle button:last-child { border-radius:0 6px 6px 0; } .toggle button[aria-pressed=true] { position:relative; z-index:1; }
 .desc { color:var(--muted); max-width:75ch; } .chips { display:flex; flex-wrap:wrap; gap:6px 14px; }
 nav button { display:flex; width:100%; justify-content:space-between; gap:8px; border-color:transparent; text-align:left; }
 nav button span:first-child { overflow-wrap:anywhere; }
@@ -70,7 +71,7 @@ const BODY = `<header>
 <h2 id="name"></h2><span class="muted" id="counts"></span>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
 <div id="pane-fields">
-<div class="bar"><label>Show <select id="show"><option value="all">All</option><option value="required">Required</option><option value="editable">Editable</option><option value="calculated">Calculated</option></select></label><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
+<div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button></div><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
 <div class="box"><table><thead><tr><th>Field</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
 </div>
 <div id="pane-links" hidden>
@@ -95,7 +96,7 @@ const SCRIPT = String.raw`
   var byId = new Map(data.objects.map(function (o) { return [o.id, o]; }));
   var KINDS = [["major", "Major"], ["supporting", "Supporting"], ["lookup", "Lookup"], ["other", "Other"]];
   var current = data.objects.find(function (o) { return o.kind === "major"; }) || data.objects[0];
-  var pane = "fields";
+  var pane = "fields", showing = "all";
   var selected = null;
   var view = { x: 0, y: 0, k: 1 };
   var layout = null;
@@ -200,7 +201,7 @@ const SCRIPT = String.raw`
     calculated: function (f) { return f.calculated || f.autoFill; }
   };
   function visibleFields() {
-    var q = query(), type = $("type").value, show = SHOW[$("show").value];
+    var q = query(), type = $("type").value, show = SHOW[showing];
     var narrow = q && !current.name.toLowerCase().includes(q) && current.fields.some(function (f) { return hits(f, q); });
     return current.fields.filter(function (f) {
       return (!narrow || hits(f, q)) && (!type || f.type === type) && show(f);
@@ -209,6 +210,7 @@ const SCRIPT = String.raw`
 
   function renderFields() {
     var fields = visibleFields();
+    $("show").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.show === showing)); });
     $("shown").textContent = fields.length + " of " + current.fields.length + " shown";
     $("fields").replaceChildren.apply($("fields"), fields.map(function (f) {
       var name = [el("strong", {}, f.name)];
@@ -380,7 +382,8 @@ const SCRIPT = String.raw`
     document.body.append(list); $("failed").addEventListener("click", function () { list.hidden = !list.hidden; });
   }
   $("search").addEventListener("input", function () { renderList(); if (current) renderFields(); });
-  ["show", "type"].forEach(function (id) { $(id).addEventListener("change", renderFields); });
+  $("type").addEventListener("change", renderFields);
+  $("show").addEventListener("click", function (e) { var chosen = e.target.closest("button"); if (chosen) { showing = chosen.dataset.show; renderFields(); } });
   ["kind-supporting", "kind-lookup", "outside"].forEach(function (id) { $(id).addEventListener("change", renderMap); });
   $("outside-label").hidden = !data.objects.some(function (o) { return o.relationships.some(function (r) { return !byId.has(r.target); }); });
   ["fields", "links"].forEach(function (name) { $("tab-" + name).addEventListener("click", function () { pane = name; renderObject(); }); }); $("fit").addEventListener("click", fit);
