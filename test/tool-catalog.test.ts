@@ -5,6 +5,7 @@ import { CherwellApi } from "../src/api.js";
 import { TokenManager } from "../src/auth.js";
 import { CherwellClient } from "../src/client.js";
 import { registerTools } from "../src/tools/index.js";
+import { ProfileStore } from "../src/profiles.js";
 import type { ToolOptions } from "../src/tools/shared.js";
 import { testConfig } from "./helpers/mock-fetch.js";
 
@@ -12,15 +13,23 @@ const READ_TOOLS = [
   "get_business_object",
   "get_business_object_template",
   "list_business_object_summaries",
+  "list_object_profiles",
   "search_business_objects",
 ];
-const ADDITIVE_TOOLS = ["create_business_object"];
-const DESTRUCTIVE_TOOLS = ["delete_business_object", "update_business_object"];
+// Change only the local profile file, so they stay available in read-only mode.
+const LOCAL_TOOLS = ["delete_object_profile", "save_object_profile"];
+const ADDITIVE_TOOLS = ["create_business_object", "save_object_profile"];
+const DESTRUCTIVE_TOOLS = ["delete_business_object", "delete_object_profile", "update_business_object"];
+
+const ALL_TOOLS = [...READ_TOOLS, ...ADDITIVE_TOOLS, ...DESTRUCTIVE_TOOLS].sort();
 
 async function listTools(options: ToolOptions) {
   const config = testConfig();
   const server = new McpServer({ name: "catalog-test", version: "0.0.0" });
-  registerTools(server, new CherwellApi(new CherwellClient(config, new TokenManager(config))), options);
+  registerTools(server, new CherwellApi(new CherwellClient(config, new TokenManager(config))), {
+    profiles: new ProfileStore(config.profilesFile, config.baseUrl),
+    ...options,
+  });
   const client = new Client({ name: "test-client", version: "0.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -36,11 +45,11 @@ const names = (tools: { name: string }[]) => tools.map((tool) => tool.name).sort
 
 describe("tool catalog", () => {
   it("exposes every tool by default", async () => {
-    expect(names(await listTools({}))).toEqual([...READ_TOOLS, ...ADDITIVE_TOOLS, ...DESTRUCTIVE_TOOLS].sort());
+    expect(names(await listTools({}))).toEqual(ALL_TOOLS);
   });
 
   it("does not register Cherwell-modifying tools in read-only mode", async () => {
-    expect(names(await listTools({ readOnly: true }))).toEqual([...READ_TOOLS].sort());
+    expect(names(await listTools({ readOnly: true }))).toEqual([...READ_TOOLS, ...LOCAL_TOOLS].sort());
   });
 
   it("annotates every tool", async () => {

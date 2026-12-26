@@ -1,10 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { CherwellApi } from "../api.js";
+import type { ProfileStore } from "../profiles.js";
 
 export interface ToolOptions {
   /** Skip registration of every tool that modifies Cherwell. */
   readOnly?: boolean;
+  /** Saved field sets; profile tools and automatic field selection are off without it. */
+  profiles?: ProfileStore;
 }
 
 export interface ToolContext {

@@ -14,6 +14,7 @@ describe("loadConfig", () => {
       ...validEnv,
       CHERWELL_AUTH_MODE: "ldap",
       CHERWELL_TIMEOUT_MS: "5000",
+      CHERWELL_PROFILES_FILE: "/team/profiles.json",
     });
 
     expect(config).toEqual({
@@ -24,6 +25,7 @@ describe("loadConfig", () => {
       authMode: "ldap",
       timeoutMs: 5000,
       readOnly: false,
+      profilesFile: "/team/profiles.json",
     });
   });
 
@@ -36,6 +38,7 @@ describe("loadConfig", () => {
     const config = loadConfig(validEnv);
     expect(config.authMode).toBe("internal");
     expect(config.timeoutMs).toBe(30_000);
+    expect(config.profilesFile).toMatch(/\.cherwell-mcp[\\/]profiles\.json$/);
   });
 
   it("lists every missing required variable", () => {

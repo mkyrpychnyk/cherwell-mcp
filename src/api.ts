@@ -180,6 +180,15 @@ export class CherwellApi {
     });
   }
 
+  /** Maps field names or display names to the canonical field names; throws on an unknown field. */
+  async resolveFieldNames(busObId: string, names: string[]): Promise<string[]> {
+    const resolved: string[] = [];
+    for (const name of names) {
+      resolved.push((await this.resolveField(busObId, name)).name);
+    }
+    return resolved;
+  }
+
   private async mapToTemplateFields(busObId: string, fields: Record<string, string>): Promise<TemplateField[]> {
     return Promise.all(
       Object.entries(fields).map(async ([name, value]) => {

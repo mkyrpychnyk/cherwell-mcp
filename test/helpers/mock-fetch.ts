@@ -91,6 +91,7 @@ export function testConfig(overrides: Partial<CherwellConfig> = {}): CherwellCon
     authMode: "internal",
     timeoutMs: 5000,
     readOnly: false,
+    profilesFile: "unused-profiles.json",
     ...overrides,
   };
 }

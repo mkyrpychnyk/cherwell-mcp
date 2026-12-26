@@ -1,3 +1,6 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 export type AuthMode = "internal" | "windows" | "ldap" | "saml";
 
 export interface CherwellConfig {
@@ -11,6 +14,8 @@ export interface CherwellConfig {
   timeoutMs: number;
   /** When true, tools that modify Cherwell are not registered at all. */
   readOnly: boolean;
+  /** JSON file holding the user's object profiles. */
+  profilesFile: string;
 }
 
 const REQUIRED_VARS = [
@@ -34,7 +39,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
         `  CHERWELL_PASSWORD   Cherwell user password\n` +
         `  CHERWELL_AUTH_MODE  optional: internal (default), windows, ldap, saml\n` +
         `  CHERWELL_TIMEOUT_MS optional: per-request timeout, default 30000\n` +
-        `  CHERWELL_READ_ONLY  optional: true disables every tool that modifies Cherwell`
+        `  CHERWELL_READ_ONLY  optional: true disables every tool that modifies Cherwell\n` +
+        `  CHERWELL_PROFILES_FILE optional: object profiles, default ~/.cherwell-mcp/profiles.json`
     );
   }
 
@@ -58,6 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
     authMode,
     timeoutMs,
     readOnly: parseBoolean("CHERWELL_READ_ONLY", env.CHERWELL_READ_ONLY),
+    profilesFile: env.CHERWELL_PROFILES_FILE?.trim() || join(homedir(), ".cherwell-mcp", "profiles.json"),
   };
 }
 
