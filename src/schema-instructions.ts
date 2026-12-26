@@ -22,7 +22,7 @@ BUILD
 DESIGN: easy to analyze, not overloaded
 - Start with major objects only. Keep supporting and lookup objects in collapsed groups or behind filters.
 - Show one object at a time: fields in one view, relationships in another. Required fields first.
-- One search across object and field names. Few filters: a toggle (all, required, editable, calculated) and a type list.
+- One search across object and field names. Few filters: a toggle (all, required, editable, calculated, validated) and a type list.
 - List lookups as compact links rather than diagram nodes. Never draw every object at once by default.
 - Show cardinality with arrows such as 1 → N, not words such as OneToMany.
 - Make related objects clickable. Mention objects listed in "failed".

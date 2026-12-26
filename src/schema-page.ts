@@ -71,7 +71,7 @@ const BODY = `<header>
 <h2 id="name"></h2><span class="muted" id="counts"></span>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
 <div id="pane-fields">
-<div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button></div><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
+<div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value, usually against a lookup">Validated</button></div><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
 <div class="box"><table><thead><tr><th>Field</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
 </div>
 <div id="pane-links" hidden>
@@ -198,7 +198,8 @@ const SCRIPT = String.raw`
     all: function () { return true; },
     required: function (f) { return f.required; },
     editable: function (f) { return !f.readOnly && !f.calculated; },
-    calculated: function (f) { return f.calculated || f.autoFill; }
+    calculated: function (f) { return f.calculated || f.autoFill; },
+    validated: function (f) { return f.validated; }
   };
   function visibleFields() {
     var q = query(), type = $("type").value, show = SHOW[showing];
