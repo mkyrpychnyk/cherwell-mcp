@@ -111,8 +111,15 @@ export function registerAttachmentTools({ server, api, options }: ToolContext): 
           const ref = exactlyOne(rec, pub);
           const file = await directory.read(filePath);
           const busObId = await api.resolveBusObId(busOb);
-          const uploadedId = await api.attachments.upload(busObId, ref, { ...file, displayName });
-          return ok({ attachmentId: uploadedId, name: displayName ?? file.name, bytes: file.data.length });
+          const uploaded = await api.attachments.upload(busObId, ref, { ...file, displayName });
+          return ok({
+            ...uploaded,
+            name: displayName ?? file.name,
+            bytes: file.data.length,
+            ...(uploaded.attachmentId
+              ? {}
+              : { note: "Uploaded, but the attachment ID could not be looked up. Use list_attachments to find it." }),
+          });
         } catch (error) {
           return fail(error);
         }

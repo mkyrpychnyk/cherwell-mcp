@@ -145,28 +145,62 @@ describe("attachment tools", () => {
     expect(fetchMock.requests).toHaveLength(2);
   });
 
-  it("uploads in parts under one attachment ID", async () => {
+  // Cherwell's upload call returns the attachment's file ID; the attachment itself has a different ID.
+  const listWithUploaded = () =>
+    fetchMock.queueJson({
+      attachments: [
+        { attachmentId: "att-old", attachmentFileId: "file-old", attachmentFileName: "old.png" },
+        { attachmentId: "att-new", attachmentFileId: "FILE-9", attachmentFileName: "my log.bin", busObRecId: "rec-1" },
+      ],
+    });
+
+  it("uploads in parts under one file ID and returns the attachment ID", async () => {
     const data = Buffer.alloc(UPLOAD_PART_BYTES + 5, 7);
     await writeFile(join(dir, "my log.bin"), data);
-    fetchMock.queueToken().queueText("att-9").queueText("att-9");
+    fetchMock.queueToken().queueText("file-9").queueText("file-9");
+    listWithUploaded();
     expect(await mcp.json("upload_attachment", { ...ref, filePath: "my log.bin", displayName: "Log" })).toEqual({
-      attachmentId: "att-9",
+      attachmentId: "att-new",
+      attachmentFileId: "file-9",
       name: "Log",
       bytes: data.length,
     });
-    const [, first, second] = fetchMock.requests;
+    const [, first, second, list] = fetchMock.requests;
     expect(first.url).toContain(`filename/my%20log.bin/busobid/${ID}/publicid/100/offset/0/totalsize/${data.length}`);
     expect(first.url).not.toContain("attachmentid=");
     expect(second.url).toContain(`offset/${UPLOAD_PART_BYTES}/`);
-    expect(second.url).toContain("attachmentid=att-9");
+    expect(second.url).toContain("attachmentid=file-9");
     expect(Buffer.concat([first.bytes!, second.bytes!]).equals(data)).toBe(true);
+    expect(list.url).toContain("getbusinessobjectattachments");
+    expect(JSON.parse(list.body!)).toMatchObject({ busObId: ID, busObPublicId: "100" });
+  });
+
+  it("returns an attachment ID that get_attachment accepts", async () => {
+    await writeFile(join(dir, "small.bin"), Buffer.from([1, 2, 3]));
+    fetchMock.queueToken().queueText("file-9");
+    listWithUploaded();
+    const { attachmentId } = await mcp.json("upload_attachment", { ...ref, filePath: "small.bin" });
+
+    listWithUploaded().queueBytes(Buffer.from([1, 2, 3]));
+    const result = await mcp.call("get_attachment", { ...ref, attachmentId });
+    expect(result.isError).toBeFalsy();
+    expect(fetchMock.last().url).toContain("attachmentid/att-new/");
+  });
+
+  it("still reports the upload when the attachment cannot be looked up", async () => {
+    await writeFile(join(dir, "small.bin"), Buffer.from([1]));
+    fetchMock.queueToken().queueText("file-9").queueJson({ attachments: [] });
+    const result = await mcp.json("upload_attachment", { ...ref, filePath: "small.bin" });
+    expect(result).toMatchObject({ attachmentFileId: "file-9", bytes: 1 });
+    expect(result.attachmentId).toBeUndefined();
+    expect(result.note).toContain("list_attachments");
   });
 
   it("mentions the partial attachment when a later part fails", async () => {
     await writeFile(join(dir, "big.bin"), Buffer.alloc(UPLOAD_PART_BYTES + 5));
-    fetchMock.queueToken().queueText("att-9").queueText("disk full", 500);
+    fetchMock.queueToken().queueText("file-9").queueText("disk full", 500);
     const result = await mcp.call("upload_attachment", { ...ref, filePath: "big.bin" });
-    expect(result.content[0].text).toMatch(/incomplete attachment att-9.*disk full/s);
+    expect(result.content[0].text).toMatch(/incomplete attachment \(file ID file-9\).*list_attachments.*disk full/s);
   });
 
   it("refuses to upload anything outside the directory", async () => {
