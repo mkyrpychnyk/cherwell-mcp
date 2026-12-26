@@ -1,5 +1,6 @@
 import type { CherwellClient } from "./client.js";
 import { CherwellApiError } from "./errors.js";
+import { SavedSearches } from "./saved-searches.js";
 
 export interface BusObSummary {
   busObId: string;
@@ -64,7 +65,11 @@ export class CherwellApi {
   private readonly busObIdCache = new Map<string, string>();
   private readonly templateCache = new Map<string, BusinessObjectTemplate>();
 
-  constructor(private readonly client: CherwellClient) {}
+  readonly savedSearches: SavedSearches;
+
+  constructor(private readonly client: CherwellClient) {
+    this.savedSearches = new SavedSearches(client);
+  }
 
   async getSummaries(type: SummaryType): Promise<BusObSummary[]> {
     return this.client.request<BusObSummary[]>(

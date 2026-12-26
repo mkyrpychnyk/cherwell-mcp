@@ -14,6 +14,8 @@ const READ_TOOLS = [
   "get_business_object_template",
   "list_business_object_summaries",
   "list_object_profiles",
+  "list_saved_searches",
+  "run_saved_search",
   "search_business_objects",
 ];
 // Change only the local profile file, so they stay available in read-only mode.

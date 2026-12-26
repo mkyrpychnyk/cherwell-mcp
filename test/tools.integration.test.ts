@@ -50,20 +50,6 @@ describe("cherwell-mcp tools over an in-memory MCP connection", () => {
     return (await client.callTool({ name, arguments: args })) as unknown as ToolResult;
   }
 
-  it("exposes all seven CRUD tools", async () => {
-    const { tools } = await client.listTools();
-
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "create_business_object",
-      "delete_business_object",
-      "get_business_object",
-      "get_business_object_template",
-      "list_business_object_summaries",
-      "search_business_objects",
-      "update_business_object",
-    ]);
-  });
-
   it("rejects get_business_object with both recId and publicId", async () => {
     const result = await callTool("get_business_object", {
       businessObject: "Incident",
