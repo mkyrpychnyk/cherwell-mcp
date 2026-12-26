@@ -7,6 +7,8 @@ export interface SchemaField {
   name: string;
   displayName?: string | null;
   description?: string | null;
+  category?: string | null;
+  details?: string | null;
   type?: string | null;
   maximumSize?: string | null;
   wholeDigits?: number | null;
@@ -37,13 +39,17 @@ export interface MapField {
   name: string;
   displayName: string;
   description: string;
+  /** Folder that organizes the field in CSM Administrator. */
+  category: string;
+  /** Attributes as reported by Cherwell, including validation information. */
+  details: string;
   type: string;
   size: string;
   required: boolean;
   readOnly: boolean;
   calculated: boolean;
   autoFill: boolean;
-  /** Cherwell checks the value, usually against a lookup object. */
+  /** Validation is defined for the field; `details` describes it. */
   validated: boolean;
 }
 
@@ -170,6 +176,8 @@ function toMapField(field: SchemaField): MapField {
     name: field.name,
     displayName: field.displayName ?? "",
     description: field.description ?? "",
+    category: field.category?.trim() ?? "",
+    details: field.details?.trim() ?? "",
     type: field.type || "Unknown",
     size: fieldSize(field),
     required: field.required ?? false,

@@ -97,7 +97,8 @@ them to Cherwell field IDs internally.
 
 `get_schema_map` describes the data model for analysis or migration: field types, sizes, required flags and
 relationships of major, supporting and lookup objects. It reads definitions only, never records.
-Calculated and auto-filled fields are marked, but the Cherwell API does not return their expressions.
+Calculated and auto-filled fields are marked, but their expressions are not part of the documented API. Fields also
+show the group (folder) they belong to and the validation details Cherwell reports.
 
 - By default it returns a small Mermaid diagram, the path of a JSON file with the full schema, and instructions
   the assistant follows to build an interactive page for your question. The client must be able to write files.

@@ -4,12 +4,14 @@ export const SCHEMA_PAGE_INSTRUCTIONS = `Show the mermaid diagram for a quick ov
 DATA
 { host, generatedAt, failed: [{ businessObject, error }],
   objects: [{ id, kind: "major"|"supporting"|"lookup"|"other", name,
-    fields: [{ name, displayName, description, type, size, required, readOnly, calculated, autoFill, validated }],
+    fields: [{ name, displayName, description, category, details, type, size, required, readOnly, calculated, autoFill, validated }],
     relationships: [{ name, description, cardinality, target, targetName, targetKind }] }] }
 "cardinality" reads from the object to the target: "1 → 1", "1 → N", "N → 1" or "N → N".
 "target" is the id of another object; it may be missing from "objects" when that object was not included.
-"calculated" and "autoFill" mark values Cherwell sets itself; the expressions are not available through the API.
-"validated" means Cherwell checks the value, usually against a lookup; the API does not say which one.
+"category" is the folder (group) that organizes the field in CSM Administrator; it may be empty.
+"calculated" means an expression computes the value, "autoFill" means auto-populate is enabled. The expression itself
+is not a documented property.
+"validated" means validation is defined; "details" holds the attributes Cherwell reports about it.
 
 BUILD
 1. Do not read dataFile into the conversation: it can be hundreds of KB. Look at one object at most.
@@ -23,7 +25,7 @@ DESIGN: easy to analyze, not overloaded
 - Start with major objects only. Keep supporting and lookup objects in collapsed groups or behind filters.
 - Show one object at a time: fields in one view, relationships in another. Required fields first.
 - For every field show the friendly name (displayName) and the code used by the API (name).
-- One search across object and field names. Few filters: a toggle (all, required, editable, calculated, validated) and a type list.
+- One search across object and field names. Few filters: a toggle (all, required, editable, calculated, validated), a type list and a group list.
 - List lookups as compact links rather than diagram nodes. Never draw every object at once by default.
 - Show cardinality with arrows such as 1 → N, not words such as OneToMany.
 - Make related objects clickable. Mention objects listed in "failed".

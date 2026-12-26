@@ -72,8 +72,8 @@ const BODY = `<header>
 <h2 id="name"></h2><span class="muted" id="counts"></span>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
 <div id="pane-fields">
-<div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value, usually against a lookup">Validated</button></div><label>Type <select id="type"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
-<div class="box"><table><thead><tr><th>Field</th><th>Code</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
+<div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value">Validated</button></div><label>Type <select id="type"></select></label><label id="group-label">Group <select id="group"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
+<div class="box"><table><thead><tr><th>Field</th><th>Code</th><th id="group-head">Group</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
 </div>
 <div id="pane-links" hidden>
 <div class="box" id="neighbors"></div>
@@ -204,15 +204,16 @@ const SCRIPT = String.raw`
   };
   function label(f) { return f.displayName || f.name; }
   function visibleFields() {
-    var q = query(), type = $("type").value, show = SHOW[showing];
+    var q = query(), type = $("type").value, group = $("group").value, show = SHOW[showing];
     var narrow = q && !current.name.toLowerCase().includes(q) && current.fields.some(function (f) { return hits(f, q); });
     return current.fields.filter(function (f) {
-      return (!narrow || hits(f, q)) && (!type || f.type === type) && show(f);
+      return (!narrow || hits(f, q)) && (!type || f.type === type) && (!group || f.category === group) && show(f);
     }).sort(function (a, b) { return b.required - a.required || label(a).localeCompare(label(b)); });
   }
 
   function renderFields() {
-    var fields = visibleFields();
+    var fields = visibleFields(), grouped = current.fields.some(function (f) { return f.category; });
+    $("group-label").hidden = $("group-head").hidden = !grouped;
     $("show").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.show === showing)); });
     $("shown").textContent = fields.length + " of " + current.fields.length + " shown";
     $("fields").replaceChildren.apply($("fields"), fields.map(function (f) {
@@ -223,9 +224,16 @@ const SCRIPT = String.raw`
       if (f.calculated) tags.push(el("span", { class: "tag" }, "calculated"));
       if (f.autoFill) tags.push(el("span", { class: "tag", title: "Cherwell fills the value in automatically" }, "auto-fill"));
       if (f.readOnly) tags.push(el("span", { class: "tag" }, "read-only"));
-      if (f.validated) tags.push(el("span", { class: "tag", title: "Cherwell checks the value, usually against a lookup" }, "validated"));
-      return el("tr", {}, [el("td", {}, name), el("td", { class: "code" }, f.name), el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)]);
+      if (f.validated) tags.push(el("span", { class: "tag", title: f.details || "Cherwell checks the value" }, "validated"));
+      return el("tr", {}, [el("td", {}, name), el("td", { class: "code" }, f.name), grouped ? el("td", {}, f.category) : null, el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)].filter(Boolean));
     }));
+  }
+
+  // Keeps the chosen value when the next object has it too.
+  function fillFilter(id, read) {
+    var chosen = $(id).value, values = Array.from(new Set(current.fields.map(read).filter(Boolean))).sort();
+    $(id).replaceChildren.apply($(id), [el("option", { value: "" }, "All")].concat(values.map(function (v) { return el("option", { value: v }, v); })));
+    $(id).value = values.includes(chosen) ? chosen : "";
   }
 
   function renderObject() {
@@ -233,9 +241,7 @@ const SCRIPT = String.raw`
     $("counts").textContent = KINDS.find(function (k) { return k[0] === current.kind; })[1] + " object, " + current.fields.filter(function (f) { return f.required; }).length + " of " + count(current.fields.length, "field") + " required";
     $("tab-links").textContent = "Relationships (" + current.relationships.length + ")";
     ["fields", "links"].forEach(function (name) { $("pane-" + name).hidden = pane !== name; $("tab-" + name).setAttribute("aria-pressed", String(pane === name)); });
-    var chosen = $("type").value, types = Array.from(new Set(current.fields.map(function (f) { return f.type; }))).sort();
-    $("type").replaceChildren.apply($("type"), [el("option", { value: "" }, "All")].concat(types.map(function (t) { return el("option", { value: t }, t); })));
-    $("type").value = types.includes(chosen) ? chosen : "";
+    fillFilter("type", function (f) { return f.type; }); fillFilter("group", function (f) { return f.category; });
     $("relationships").replaceChildren.apply($("relationships"), current.relationships.map(function (r) {
       var target = byId.has(r.target) ? el("button", { class: "link", onclick: function () { open(r.target); } }, r.targetName) : r.targetName;
       return el("tr", {}, [el("td", {}, r.description && r.description !== r.name ? [r.name, el("div", { class: "desc" }, r.description)] : r.name), el("td", { class: "nowrap" }, r.cardinality), el("td", {}, target)]);
@@ -357,10 +363,10 @@ const SCRIPT = String.raw`
   // Spreadsheets run cells that start with these characters as formulas.
   function cell(value) { var text = String(value); if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; }
   function toCsv(rows) {
-    var head = ["Object", "Kind", "Field", "Display name", "Type", "Size", "Required", "Read-only", "Calculated", "Auto-fill", "Validated", "Description", "Target field", "Mapping notes"];
+    var head = ["Object", "Kind", "Field", "Display name", "Group", "Type", "Size", "Required", "Read-only", "Calculated", "Auto-fill", "Validated", "Details", "Description", "Target field", "Mapping notes"];
     return "\ufeff" + [head].concat(rows).map(function (row) { return row.map(cell).join(","); }).join("\r\n") + "\r\n";
   }
-  function fieldRows(o, fields) { return fields.map(function (f) { return [o.name, o.kind, f.name, f.displayName, f.type, f.size, f.required ? "yes" : "no", f.readOnly ? "yes" : "no", f.calculated ? "yes" : "no", f.autoFill ? "yes" : "no", f.validated ? "yes" : "no", f.description, "", ""]; }); }
+  function fieldRows(o, fields) { return fields.map(function (f) { return [o.name, o.kind, f.name, f.displayName, f.category, f.type, f.size, f.required ? "yes" : "no", f.readOnly ? "yes" : "no", f.calculated ? "yes" : "no", f.autoFill ? "yes" : "no", f.validated ? "yes" : "no", f.details, f.description, "", ""]; }); }
   function download(name, rows) {
     var url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv" }));
     el("a", { href: url, download: name.replace(/[\\/:*?"<>|]/g, "_") + ".csv" }).click();
@@ -384,7 +390,7 @@ const SCRIPT = String.raw`
     document.body.append(list); $("failed").addEventListener("click", function () { list.hidden = !list.hidden; });
   }
   $("search").addEventListener("input", function () { renderList(); if (current) renderFields(); });
-  $("type").addEventListener("change", renderFields);
+  $("type").addEventListener("change", renderFields); $("group").addEventListener("change", renderFields);
   $("show").addEventListener("click", function (e) { var chosen = e.target.closest("button"); if (chosen) { showing = chosen.dataset.show; renderFields(); } });
   ["kind-supporting", "kind-lookup", "outside"].forEach(function (id) { $(id).addEventListener("change", renderMap); });
   $("outside-label").hidden = !data.objects.some(function (o) { return o.relationships.some(function (r) { return !byId.has(r.target); }); });
