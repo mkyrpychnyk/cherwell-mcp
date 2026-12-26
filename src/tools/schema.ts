@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SCHEMA_PAGE_INSTRUCTIONS } from "../schema-instructions.js";
+import { SCHEMA_PAGE_INSTRUCTIONS, SCHEMA_QUESTION_INSTRUCTIONS } from "../schema-instructions.js";
 import { loadSchemaMap, OBJECT_KINDS, saveSchemaMap } from "../schema-map.js";
 import { schemaDiagram } from "../schema-mermaid.js";
 import { businessObject, fail, ok, type ToolContext } from "./shared.js";
@@ -16,7 +16,8 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
         "Describe the Cherwell data model for analysis or migration: fields with types, sizes and required " +
         "flags, relationships and One-Step Actions of each object. Reads definitions only, no records. Returns a readable " +
         "Mermaid diagram, the path of a local JSON file with everything, and instructions for building an " +
-        "interactive page from it. With format html it saves a ready-made interactive page instead.",
+        "interactive page from it. With format html it also saves a ready-made interactive page. Search the JSON file " +
+        "to answer questions about the data model; call this again only if the schema may have changed.",
       // Writes a new local file but changes nothing in Cherwell.
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       inputSchema: z.object({
@@ -41,7 +42,7 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           throw new Error(`No schema could be read, so no file was created. ${reasons}`);
         }
 
-        const file = await saveSchemaMap(schemaMaps.directory, map, format === "html" ? "html" : "json");
+        const dataFile = await saveSchemaMap(schemaMaps.directory, map, "json");
         const summary = {
           objects: map.objects.length,
           fields: map.objects.reduce((total, object) => total + object.fields.length, 0),
@@ -51,14 +52,20 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           failed: map.failed,
         };
         if (format === "html") {
-          return ok({ page: file, ...summary });
+          const page = await saveSchemaMap(schemaMaps.directory, map, "html");
+          return {
+            content: [
+              ...ok({ page, dataFile, ...summary }).content,
+              { type: "text" as const, text: SCHEMA_QUESTION_INSTRUCTIONS },
+            ],
+          };
         }
         const { mermaid, omitted } = schemaDiagram(map, businessObjects !== undefined);
         return {
           content: [
-            ...ok({ dataFile: file, ...summary, omittedFromDiagram: omitted }).content,
+            ...ok({ dataFile, ...summary, omittedFromDiagram: omitted }).content,
             { type: "text" as const, text: mermaid },
-            { type: "text" as const, text: SCHEMA_PAGE_INSTRUCTIONS },
+            { type: "text" as const, text: `${SCHEMA_QUESTION_INSTRUCTIONS}\n\n${SCHEMA_PAGE_INSTRUCTIONS}` },
           ],
         };
       } catch (error) {

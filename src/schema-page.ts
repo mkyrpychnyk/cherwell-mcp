@@ -68,7 +68,7 @@ th { color:var(--muted); font-size:12px; font-weight:500; white-space:nowrap; } 
 .tools { position:absolute; top:16px; left:16px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .tools label { padding:6px 12px; border-radius:9px; background:var(--control); font-weight:500; }
 #details { position:absolute; top:16px; right:16px; width:300px; max-height:calc(100% - 32px); padding:20px; border-radius:16px; box-shadow:0 12px 40px #0003; } #details h2 { font-size:19px; letter-spacing:-.015em; } #details ul { margin:6px 0 12px; padding-left:18px; }
 svg { display:block; } svg text { fill:var(--text); font-size:12px; } svg .count { stroke:var(--card); stroke-width:5px; paint-order:stroke; }
-svg .edge { fill:none; stroke:var(--muted); stroke-opacity:.45; } svg .edge.active { stroke:var(--accent); stroke-opacity:1; stroke-width:2; } svg .frame { fill:var(--hover); stroke:var(--edge); stroke-dasharray:4 4; }
+svg .edge { fill:none; stroke:var(--muted); stroke-opacity:.7; } svg .edge.active { stroke:var(--accent); stroke-opacity:1; stroke-width:2; } svg .frame { fill:var(--hover); stroke:var(--edge); stroke-dasharray:4 4; }
 svg .node rect { fill:var(--card); stroke:var(--line); stroke-width:1.5; } svg .node.major rect { stroke:var(--edge); } svg .node.outside rect { stroke-dasharray:4 3; } svg .node.known { cursor:pointer; } svg .node.known:hover rect { stroke:var(--accent); }
 svg .node.current rect { fill:var(--primary); stroke:var(--primary); } svg .node.current text { fill:var(--on-primary); font-weight:600; } svg .faded { opacity:.12; } svg .edge.faded { opacity:.05; }
 @media (max-width:760px) { body { grid-template:auto 35vh 1fr / 1fr; } main { border-left:0; border-radius:0; } #object { padding:20px 16px 32px; } }
@@ -374,7 +374,6 @@ const SCRIPT = String.raw`
     return Array.from(blocks.values());
   }
 
-  // Deterministic force layout: the same schema always produces the same picture.
   function arrange(map) {
     map.blocks = blocksOf(map);
     var grouped = Array.from(expandedGroups).reverse().map(function (id) { return map.blocks.find(function (b) { return b.items.length > 1 && b.items.some(function (n) { return n.id === id; }); }); });
@@ -407,31 +406,59 @@ const SCRIPT = String.raw`
     });
   }
 
+  // Lays the graph out from several starting points and keeps the clearest result.
+  // Nothing here is random, so the same schema always produces the same picture.
   function spread(g) {
-    var n = g.nodes.length, radius = 70 * Math.sqrt(n) + 60;
-    g.nodes.forEach(function (node, i) { var a = i * 2.39996, r = radius * Math.sqrt((i + 0.5) / n); node.x = Math.cos(a) * r * 1.5; node.y = Math.sin(a) * r; });
-    var rounds = n > 250 ? 120 : 300;
+    var n = g.nodes.length, starts = n <= 20 ? 120 : n <= 40 ? 40 : n <= 80 ? 8 : 1, best = null;
+    for (var start = 0; start < starts; start++) {
+      settle(g, start);
+      var score = starts > 1 ? clutter(g) : 0;
+      if (!best || score < best.score) best = { score: score, at: g.nodes.map(function (p) { return [p.x, p.y]; }) };
+    }
+    if (best) g.nodes.forEach(function (p, i) { p.x = best.at[i][0]; p.y = best.at[i][1]; });
+  }
+  // Force layout with horizontal distances shrunk, because boxes are wide and so are screens.
+  function settle(g, start) {
+    var n = g.nodes.length, ideal = 125, wide = 1.8, radius = ideal * Math.sqrt(n) / 1.6;
+    g.nodes.forEach(function (node, i) { var a = i * 2.39996 * (1 + start * 0.37) + start, r = radius * Math.sqrt((i + 0.5) / n); node.x = Math.cos(a) * r; node.y = Math.sin(a) * r; });
+    var rounds = n > 250 ? 120 : 250;
     for (var step = 0; step < rounds; step++) {
-      var heat = 30 * (1 - step / rounds) + 1;
-      g.nodes.forEach(function (p) { p.dx = -p.x * 0.012; p.dy = -p.y * 0.02; });
+      var heat = 40 * (1 - step / rounds) + 0.5;
+      g.nodes.forEach(function (p) { p.dx = -p.x * 0.25; p.dy = -p.y * 0.35; });
       for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) {
-        var p = g.nodes[i], q = g.nodes[j], dx = (p.x - q.x) / 1.7, dy = p.y - q.y, d2 = dx * dx + dy * dy + 1, f = 9000 / d2;
-        p.dx += dx * f * 0.1; p.dy += dy * f * 0.1; q.dx -= dx * f * 0.1; q.dy -= dy * f * 0.1;
+        var p = g.nodes[i], q = g.nodes[j], dx = p.x - q.x, dy = p.y - q.y, f = ideal * ideal / (dx * dx + dy * dy + 1);
+        p.dx += dx * f; p.dy += dy * f; q.dx -= dx * f; q.dy -= dy * f;
       }
-      g.edges.forEach(function (e) { var x = (e.b.x - e.a.x) * 0.02, y = (e.b.y - e.a.y) * 0.02; e.a.dx += x; e.a.dy += y; e.b.dx -= x; e.b.dy -= y; });
+      g.edges.forEach(function (e) { var dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, f = Math.hypot(dx, dy) / ideal; e.a.dx += dx * f; e.a.dy += dy * f; e.b.dx -= dx * f; e.b.dy -= dy * f; });
       g.nodes.forEach(function (p) { var len = Math.hypot(p.dx, p.dy) || 1, move = Math.min(len, heat); p.x += p.dx / len * move; p.y += p.dy / len * move; });
     }
+    g.nodes.forEach(function (p) { p.x *= wide; });
     for (var pass = 0; pass < 80; pass++) {
       var moved = false;
       for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) {
-        var s = g.nodes[a], t = g.nodes[b], ox = 165 - Math.abs(s.x - t.x), oy = 44 - Math.abs(s.y - t.y);
+        var s = g.nodes[a], t = g.nodes[b], ox = 175 - Math.abs(s.x - t.x), oy = 54 - Math.abs(s.y - t.y);
         if (ox <= 0 || oy <= 0) continue;
         moved = true;
         if (oy < ox) { var sy = (s.y < t.y ? -1 : 1) * oy / 2; s.y += sy; t.y -= sy; } else { var sx = (s.x < t.x ? -1 : 1) * ox / 2; s.x += sx; t.x -= sx; }
       }
       if (!moved) break;
     }
-    return g;
+  }
+  // Counts crossing links and, more heavily, links that run behind a box they do not belong to.
+  function clutter(g) {
+    var score = 0;
+    function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+    function cross(a, b, c, d) { return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0; }
+    g.edges.forEach(function (e, i) {
+      for (var j = i + 1; j < g.edges.length; j++) if (cross(e.a, e.b, g.edges[j].a, g.edges[j].b)) score += 1;
+      g.nodes.forEach(function (n) {
+        if (n === e.a || n === e.b) return;
+        var x0 = n.x - 85, x1 = n.x + 85, y0 = n.y - 22, y1 = n.y + 22;
+        if (cross(e.a, e.b, { x: x0, y: y0 }, { x: x1, y: y1 }) || cross(e.a, e.b, { x: x0, y: y1 }, { x: x1, y: y0 })) score += 5;
+      });
+    });
+    var ys = g.nodes.map(function (n) { return n.y; }), xs = g.nodes.map(function (n) { return n.x; });
+    return score + (Math.max.apply(null, xs) - Math.min.apply(null, xs) + 2 * (Math.max.apply(null, ys) - Math.min.apply(null, ys))) / 1000;
   }
 
   function place() { var g = $("canvas").firstChild; if (g) g.setAttribute("transform", "translate(" + view.x + "," + view.y + ") scale(" + view.k + ")"); }

@@ -13,6 +13,23 @@ One-Step, in a single HTML file you can open offline.
 
 > Build an interactive schema map of our Cherwell.
 
+<a href="docs/schema-map.md#see-the-whole-system"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/system-map-dark.png"><img alt="Map of the whole system: major objects such as Incident, Change Request and Service with links between them, and the Configuration Item group shown as one box" src="docs/images/system-map-light.png"></picture></a>
+
+*The whole system at a glance: major objects first, supporting objects and lookups one click away.*
+
+### Ask questions about it
+
+The assistant gets the same schema as searchable data: all objects, fields, relationships and One-Steps on the map. Ask in
+your own words, and it looks up the answer for you:
+
+| You ask | The assistant finds |
+|---|---|
+| Which objects are linked to Vendor? | Contract, Computer, Network Device, Printer and Software |
+| Which required fields does Cherwell calculate itself? | Priority on Incident, Problem, Change Request, Release and Service Request |
+| Which One-Steps on Incident send a notification? | Email Customer and Notify Major Incident Team, judging by their names |
+
+### Explore it yourself
+
 <a href="docs/schema-map.md#trace-links-of-a-group"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="docs/images/group-map-light.png"></picture></a>
 
 *Which objects does a server touch? Expand a group to see the links of each member; point at one to single it out.*
@@ -66,9 +83,9 @@ One-Steps by object with scope and folder, ready to export for a review or clean
 
 - **Definitions only.** The map never reads your tickets or other records.
 - **Private.** The page is one local file that makes no network requests.
-- **Made for questions, too.** The assistant also gets the full schema as JSON and can build a custom page for your task.
+- **Flexible.** The assistant can also build a custom page from the same data for your task.
 
-The screenshots show a fictional system. [How the schema map works](#schema-map) · [Set it up](#usage)
+The screenshots and answers come from a fictional system. [How the schema map works](#schema-map) · [Set it up](#usage)
 
 ## Requirements
 
@@ -169,9 +186,11 @@ per object: only those the API account can see, without their steps.
 The tool makes two requests per object, so mapping a large system takes a while. Pass `businessObjects` or `kinds` to
 limit it.
 
-- By default it returns a small Mermaid diagram, the path of a JSON file with the full schema, and instructions
-  the assistant follows to build an interactive page for your question. The client must be able to write files.
-- With `format: "html"` it saves a standard interactive page: searchable objects, fields, relationships, a map
+- It always saves the full schema as a JSON file that the assistant searches to answer your questions. The client must be
+  able to read local files, as Claude Code can.
+- By default it also returns a small Mermaid diagram and instructions the assistant follows to build an interactive page
+  for your question. For that, the client must be able to write files too.
+- With `format: "html"` it also saves a standard interactive page: searchable objects, fields, relationships, a map
   and CSV export for field mapping. The page is one file and makes no network requests.
 
 Files are stored in `~/.cherwell-mcp/schemas/`. They reveal how your system is built, so share them with care.

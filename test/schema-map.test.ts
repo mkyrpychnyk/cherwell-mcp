@@ -96,7 +96,8 @@ describe("get_schema_map", () => {
     expect(objects).toBe(1);
     expect(JSON.parse(await readFile(dataFile, "utf8")).objects[0].name).toBe("Incident");
     expect(content[1].text).toMatch(/^erDiagram\n/);
-    expect(content[2].text).toContain("Do not read dataFile into the conversation");
+    expect(content[2].text).toContain("do not read the whole file into the");
+    expect(content[2].text).toContain("BUILD");
   });
 
   it("links group members to their leader and gives them its kind", async () => {
@@ -114,6 +115,15 @@ describe("get_schema_map", () => {
       ["ci", "major", undefined],
       ["pc", "major", "ci"],
     ]);
+  });
+
+  it("saves searchable data next to the ready-made page", async () => {
+    fetchMock.queueJson(incident);
+    const { content } = await mcp.call("get_schema_map", { businessObjects: [INCIDENT], format: "html" });
+    const { page, dataFile } = JSON.parse(content[0].text);
+    expect(page.replace(/html$/, "json")).toBe(dataFile);
+    expect(JSON.parse(await readFile(dataFile, "utf8"))).toEqual(pageData(await readFile(page, "utf8")));
+    expect(content[1].text).toContain("Answer questions about objects");
   });
 
   it("lists One-Steps with their folder and tells a failed read from an empty list", async () => {

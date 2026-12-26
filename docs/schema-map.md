@@ -3,6 +3,15 @@
 Full-size views of the page that [`get_schema_map`](../README.md#schema-map) builds with `format: "html"`. The screenshots show
 a fictional system.
 
+## See the whole system
+
+Major objects and the links between them. A group such as Configuration Item is one box until you expand it. Turn on
+**Supporting** or **Lookups** to add those objects.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/system-map-dark.png"><img alt="Map of the whole system: major objects such as Incident, Change Request and Service with links between them, and the Configuration Item group shown as one box" src="images/system-map-light.png"></picture>
+
+Full size: [light](images/system-map-light.png) · [dark](images/system-map-dark.png)
+
 ## Trace links of a group
 
 Expand a group to see the links of each member to objects outside the group. Point at a member to single out its links, or
