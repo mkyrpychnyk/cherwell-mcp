@@ -81,6 +81,7 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 | Create / Update | `POST CherwellAPI/api/V1/savebusinessobject` |
 | Delete | `DELETE CherwellAPI/api/V1/deletebusinessobject/busobid/{id}/busobrecid/{recId}` |
 | Search / run saved search | `POST CherwellAPI/api/V1/getsearchresults` |
+| Quick search | `POST CherwellAPI/api/V1/getquicksearchresults` |
 | List saved searches | `GET CherwellAPI/api/V1/getsearchitems/association/{id}` |
 | List attachments | `POST CherwellAPI/api/V1/getbusinessobjectattachments` |
 | Download attachment | `GET CherwellAPI/api/V1/getbusinessobjectattachment/attachmentid/{attId}/busobid/{id}/busobrecid/{recId}` |
@@ -124,7 +125,7 @@ full create → read → update → verify → delete cycle (test incident creat
 left behind). Field-name → field-ID mapping works with the IDs returned by
 `getbusinessobjecttemplate`.
 
-**Not yet verified live:** everything added in 0.2 (saved searches, attachments, users and teams). The routes and
+**Not yet verified live:** everything added in 0.2 (quick search, saved searches, attachments, users and teams). The routes and
 payloads come from public clients of the Cherwell API and are covered only by tests with mocked responses.
 
 ## Configuration (environment variables)

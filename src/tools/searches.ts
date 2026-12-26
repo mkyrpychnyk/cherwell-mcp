@@ -1,9 +1,41 @@
 import { z } from "zod";
-import { compactSearchResult } from "../format.js";
+import { compactQuickSearch, compactSearchResult } from "../format.js";
 import { flattenSearchTree } from "../saved-searches.js";
 import { businessObject, fail, ok, raw, READ, type ToolContext } from "./shared.js";
 
 export function registerSearchTools({ server, api }: ToolContext): void {
+  server.registerTool(
+    "quick_search",
+    {
+      description:
+        "Full-text search for words across several business objects at once, like the Quick Search box in " +
+        "Cherwell. Use it when you do not know the object or field; use search_business_objects to filter by " +
+        "field values. Returns short cards per object; open a record with get_business_object. If found is " +
+        "greater than shown, narrow the text or raise limitPerObject.",
+      annotations: READ,
+      inputSchema: z.object({
+        text: z.string().trim().min(1).describe('Words to look for, e.g. "VPN update".'),
+        businessObjects: z
+          .array(businessObject)
+          .min(1)
+          .optional()
+          .describe("Objects to search. Omit to search every object configured for Quick Search."),
+        limitPerObject: z.number().int().min(1).max(100).default(10),
+        raw,
+      }),
+    },
+    async ({ text, businessObjects, limitPerObject, raw: rawOutput }) => {
+      try {
+        const busObIds =
+          businessObjects && (await Promise.all(businessObjects.map((name) => api.resolveBusObId(name))));
+        const result = await api.quickSearch(text, busObIds);
+        return ok(rawOutput ? result : compactQuickSearch(result, limitPerObject));
+      } catch (error) {
+        return fail(error);
+      }
+    }
+  );
+
   server.registerTool(
     "list_saved_searches",
     {

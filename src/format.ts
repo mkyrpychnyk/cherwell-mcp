@@ -1,4 +1,10 @@
-import type { BusinessObjectRecord, BusObSummary, BusinessObjectTemplate, SearchResult } from "./api.js";
+import type {
+  BusinessObjectRecord,
+  BusObSummary,
+  BusinessObjectTemplate,
+  QuickSearchResult,
+  SearchResult,
+} from "./api.js";
 
 /**
  * Cherwell returns seven keys of metadata per field (fieldId, fullFieldId, html, dirty,
@@ -59,4 +65,33 @@ export function compactTemplate(
   return {
     fields: (template.fields ?? []).map(({ name, displayName }) => ({ name, displayName })),
   };
+}
+
+const MAX_SNIPPET_LENGTH = 300;
+
+/** Quick Search has no paging, so long groups are cut here; `found` keeps the number Cherwell returned. */
+export function compactQuickSearch(result: QuickSearchResult, limitPerObject: number) {
+  return (result.groups ?? [])
+    .map((group) => ({ ...group, hits: group.simpleResultsListItems ?? [] }))
+    .filter(({ hits }) => hits.length > 0)
+    .map(({ title, targetId, hits }) => {
+      const items = hits.slice(0, limitPerObject).map((hit) => ({
+        publicId: hit.publicId ?? undefined,
+        busObRecId: hit.busObRecId ?? undefined,
+        title: hit.title ?? undefined,
+        subTitle: hit.subTitle || undefined,
+        text: hit.text ? shorten(hit.text) : undefined,
+      }));
+      return {
+        businessObject: title ?? undefined,
+        busObId: targetId ?? undefined,
+        found: hits.length,
+        shown: items.length,
+        items,
+      };
+    });
+}
+
+function shorten(text: string): string {
+  return text.length > MAX_SNIPPET_LENGTH ? `${text.slice(0, MAX_SNIPPET_LENGTH)}…` : text;
 }

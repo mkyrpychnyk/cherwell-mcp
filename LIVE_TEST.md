@@ -51,7 +51,7 @@ Have ready:
 
 | # | Step | Expected |
 |---|---|---|
-| 2.1 | Count the `cherwell-test` tools | 14; no `create_`, `update_`, `upload_`, `add_` or `remove_` tools, and no `delete_` tool except `delete_object_profile` |
+| 2.1 | Count the `cherwell-test` tools | 15; no `create_`, `update_`, `upload_`, `add_` or `remove_` tools, and no `delete_` tool except `delete_object_profile` |
 | 2.2 | `list_business_object_summaries` | Contains Incident; login works |
 
 ## 3. Read-only checks
@@ -71,6 +71,14 @@ Ask the user for the incident number, search names and login listed in part 1.
 
 3.6 is the most uncertain step. If it fails or the value is ignored, repeat 3.5 with `raw: true` and record the
 **structure** of `prompts`: property names and types, without the values.
+
+### Quick search
+
+| # | Step | Expected |
+|---|---|---|
+| 3.20 | `quick_search` with a word from a known incident, `businessObjects: ["Incident"]` | The incident is found, with a readable title |
+| 3.21 | Same without `businessObjects` | Results grouped by object, no error |
+| 3.22 | `get_business_object` with the `publicId` of a hit | The same record opens |
 
 ### Object profiles
 
@@ -112,7 +120,7 @@ Touch only the incident created in 4.3, and only the named test user and team.
 
 | # | Step | Expected |
 |---|---|---|
-| 4.1 | Count the `cherwell-test` tools | 21 |
+| 4.1 | Count the `cherwell-test` tools | 22 |
 | 4.2 | `save_object_profile` for Incident: `create.defaults` with one harmless field agreed with the user | Saved; `read` from 3.7 is kept |
 | 4.3 | `create_business_object` without that field; put "cherwell-mcp live test" in the description | Created; `profileDefaultsApplied` lists the default |
 | 4.4 | Read the incident with that field in `fields` | The default value is stored |

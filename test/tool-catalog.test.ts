@@ -21,6 +21,7 @@ const READ_TOOLS = [
   "list_business_object_summaries",
   "list_object_profiles",
   "list_saved_searches",
+  "quick_search",
   "run_saved_search",
   "search_business_objects",
 ];
@@ -62,8 +63,8 @@ describe("tool catalog", () => {
   });
 
   it("has the documented number of tools", async () => {
-    expect(await listTools({})).toHaveLength(21);
-    expect(await listTools({ readOnly: true })).toHaveLength(14);
+    expect(await listTools({})).toHaveLength(22);
+    expect(await listTools({ readOnly: true })).toHaveLength(15);
   });
 
   it("does not offer uploads without an attachments directory", async () => {

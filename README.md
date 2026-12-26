@@ -73,6 +73,7 @@ claude mcp add cherwell \
 | `update_business_object` | Update selected fields of an existing record |
 | `delete_business_object` | Permanently delete a record |
 | `search_business_objects` | Filtered search with paging and field selection |
+| `quick_search` | Full-text search across several objects at once |
 | `list_saved_searches` | Searches saved in Cherwell for an object, with scope and folder |
 | `run_saved_search` | Run a saved search by name or ID, with prompts and paging |
 | `list_attachments` | Files and links attached to a record |

@@ -46,6 +46,20 @@ export interface SearchResult {
   totalRows: number;
 }
 
+export interface QuickSearchItem {
+  busObRecId?: string | null;
+  publicId?: string | null;
+  title?: string | null;
+  subTitle?: string | null;
+  text?: string | null;
+}
+
+export interface QuickSearchResult {
+  groups?:
+    | { title?: string | null; targetId?: string | null; simpleResultsListItems?: QuickSearchItem[] | null }[]
+    | null;
+}
+
 export type SummaryType = "All" | "Major" | "Supporting" | "Lookup" | "Groups";
 
 export type FilterOperator = "eq" | "gt" | "lt" | "contains" | "startswith";
@@ -188,6 +202,14 @@ export class CherwellApi {
         pageNumber: options.pageNumber ?? 1,
         pageSize: options.pageSize ?? 50,
       },
+    });
+  }
+
+  /** Full-text search across objects; without busObIds Cherwell searches all objects configured for it. */
+  async quickSearch(searchText: string, busObIds?: string[]): Promise<QuickSearchResult> {
+    return this.client.request<QuickSearchResult>("api/V1/getquicksearchresults", {
+      method: "POST",
+      body: { searchText, ...(busObIds ? { busObIds } : {}) },
     });
   }
 
