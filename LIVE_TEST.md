@@ -1,6 +1,6 @@
 # Live test of cherwell-mcp 0.2
 
-> **Temporary file. Delete it before merging `feature/v0.2-daily-work` into `main`.**
+> **Temporary file. Delete it before merging `feature/quick-search` into `main`.**
 
 Everything added in 0.2 has only been tested against mocked responses. This runbook checks it against a real
 **non-production** Cherwell host. Part 1 is done by a person; parts 2–4 can be handed to Claude Code:
@@ -24,7 +24,7 @@ Everything added in 0.2 has only been tested against mocked responses. This runb
 Requires Node.js 20 or later. Create an empty directory for test files **outside** the repository.
 
 ```sh
-git clone -b feature/v0.2-daily-work https://github.com/mkyrpychnyk/cherwell-mcp.git
+git clone -b feature/quick-search https://github.com/mkyrpychnyk/cherwell-mcp.git
 cd cherwell-mcp
 npm ci
 npm run build
