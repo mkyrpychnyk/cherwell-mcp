@@ -2,10 +2,11 @@
 
 > **Temporary file. Delete it before merging `feature/schema-map` into `main`.**
 
-Everything added in 0.2 has only been tested against mocked responses. This runbook checks it against a real
-**non-production** Cherwell host. Part 1 is done by a person; parts 2–4 can be handed to Claude Code:
+Saved searches, attachments, users, teams and object profiles are already tested and merged into `main`. What is left is
+**quick search (3.20–3.22)** and the **schema map (3.23–3.33)**, so far tested only against mocked responses. Use a real
+**non-production** Cherwell host. A person does part 1; the rest can be handed to Claude Code:
 
-> Read LIVE_TEST.md and run parts 2 and 3. Stop before part 4 and ask me.
+> Read LIVE_TEST.md and run steps 2.1, 2.2 and 3.20 to 3.33. Skip everything else.
 
 ## Rules for the assistant
 
@@ -29,6 +30,17 @@ cd cherwell-mcp
 npm ci
 npm run build
 npm test
+```
+
+If the repository is already there from the previous test, update it instead and restart Claude Code. The registered
+server keeps working, because its path does not change:
+
+```sh
+git fetch origin
+git switch feature/schema-map
+git pull
+npm ci
+npm run build
 ```
 
 Register the server in read-only mode. Run this in your own terminal, not through the assistant, so the password
