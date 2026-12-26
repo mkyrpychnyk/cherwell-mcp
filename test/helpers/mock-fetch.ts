@@ -90,6 +90,7 @@ export function testConfig(overrides: Partial<CherwellConfig> = {}): CherwellCon
     password: "secret",
     authMode: "internal",
     timeoutMs: 5000,
+    readOnly: false,
     ...overrides,
   };
 }

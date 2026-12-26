@@ -23,6 +23,7 @@ describe("loadConfig", () => {
       password: "secret",
       authMode: "ldap",
       timeoutMs: 5000,
+      readOnly: false,
     });
   });
 
@@ -70,6 +71,23 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...validEnv, CHERWELL_TIMEOUT_MS: "abc" })).toThrow(/CHERWELL_TIMEOUT_MS/);
     expect(() => loadConfig({ ...validEnv, CHERWELL_TIMEOUT_MS: "-5" })).toThrow(/CHERWELL_TIMEOUT_MS/);
     expect(() => loadConfig({ ...validEnv, CHERWELL_TIMEOUT_MS: "0" })).toThrow(/CHERWELL_TIMEOUT_MS/);
+  });
+});
+
+describe("CHERWELL_READ_ONLY", () => {
+  it.each([
+    ["true", true],
+    ["1", true],
+    [" TRUE ", true],
+    ["false", false],
+    ["0", false],
+    ["", false],
+  ])("parses %j as %s", (value, expected) => {
+    expect(loadConfig({ ...validEnv, CHERWELL_READ_ONLY: value }).readOnly).toBe(expected);
+  });
+
+  it("refuses to start on an unrecognized value instead of silently allowing writes", () => {
+    expect(() => loadConfig({ ...validEnv, CHERWELL_READ_ONLY: "yess" })).toThrow(/CHERWELL_READ_ONLY/);
   });
 });
 

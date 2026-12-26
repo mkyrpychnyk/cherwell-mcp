@@ -1,4 +1,22 @@
+import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { CherwellApi } from "../api.js";
+
+export interface ToolOptions {
+  /** Skip registration of every tool that modifies Cherwell. */
+  readOnly?: boolean;
+}
+
+export interface ToolContext {
+  server: McpServer;
+  api: CherwellApi;
+  options: ToolOptions;
+}
+
+/** Hints for MCP clients; actual enforcement is ToolOptions.readOnly. */
+export const READ = { readOnlyHint: true, openWorldHint: true } as const;
+export const ADDITIVE = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const;
+export const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: true } as const;
 
 export const businessObject = z
   .string()

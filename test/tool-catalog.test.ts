@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { McpServer, InMemoryTransport } from "@modelcontextprotocol/server";
+import { Client } from "@modelcontextprotocol/client";
+import { CherwellApi } from "../src/api.js";
+import { TokenManager } from "../src/auth.js";
+import { CherwellClient } from "../src/client.js";
+import { registerTools } from "../src/tools/index.js";
+import type { ToolOptions } from "../src/tools/shared.js";
+import { testConfig } from "./helpers/mock-fetch.js";
+
+const READ_TOOLS = [
+  "get_business_object",
+  "get_business_object_template",
+  "list_business_object_summaries",
+  "search_business_objects",
+];
+const ADDITIVE_TOOLS = ["create_business_object"];
+const DESTRUCTIVE_TOOLS = ["delete_business_object", "update_business_object"];
+
+async function listTools(options: ToolOptions) {
+  const config = testConfig();
+  const server = new McpServer({ name: "catalog-test", version: "0.0.0" });
+  registerTools(server, new CherwellApi(new CherwellClient(config, new TokenManager(config))), options);
+  const client = new Client({ name: "test-client", version: "0.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  try {
+    return (await client.listTools()).tools;
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
+
+const names = (tools: { name: string }[]) => tools.map((tool) => tool.name).sort();
+
+describe("tool catalog", () => {
+  it("exposes every tool by default", async () => {
+    expect(names(await listTools({}))).toEqual([...READ_TOOLS, ...ADDITIVE_TOOLS, ...DESTRUCTIVE_TOOLS].sort());
+  });
+
+  it("does not register Cherwell-modifying tools in read-only mode", async () => {
+    expect(names(await listTools({ readOnly: true }))).toEqual([...READ_TOOLS].sort());
+  });
+
+  it("annotates every tool", async () => {
+    const tools = await listTools({});
+    for (const { name, annotations } of tools) {
+      expect(annotations?.readOnlyHint, name).toBe(READ_TOOLS.includes(name));
+      if (!READ_TOOLS.includes(name)) {
+        expect(annotations?.destructiveHint, name).toBe(DESTRUCTIVE_TOOLS.includes(name));
+      }
+    }
+  });
+});

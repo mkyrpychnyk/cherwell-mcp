@@ -13,7 +13,7 @@ async function main(): Promise<void> {
 
   const server = new McpServer({ name: "cherwell-mcp", version: "0.1.0" });
   const api = new CherwellApi(new CherwellClient(config, new TokenManager(config)));
-  registerTools(server, api);
+  registerTools(server, api, { readOnly: config.readOnly });
 
   await server.connect(new StdioServerTransport());
   console.error(`cherwell-mcp: connected via stdio (Cherwell host: ${config.baseUrl})`);

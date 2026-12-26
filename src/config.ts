@@ -9,6 +9,8 @@ export interface CherwellConfig {
   password: string;
   authMode: AuthMode;
   timeoutMs: number;
+  /** When true, tools that modify Cherwell are not registered at all. */
+  readOnly: boolean;
 }
 
 const REQUIRED_VARS = [
@@ -31,7 +33,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
         `  CHERWELL_USERNAME   Cherwell user login\n` +
         `  CHERWELL_PASSWORD   Cherwell user password\n` +
         `  CHERWELL_AUTH_MODE  optional: internal (default), windows, ldap, saml\n` +
-        `  CHERWELL_TIMEOUT_MS optional: per-request timeout, default 30000`
+        `  CHERWELL_TIMEOUT_MS optional: per-request timeout, default 30000\n` +
+        `  CHERWELL_READ_ONLY  optional: true disables every tool that modifies Cherwell`
     );
   }
 
@@ -54,5 +57,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
     password: env.CHERWELL_PASSWORD!,
     authMode,
     timeoutMs,
+    readOnly: parseBoolean("CHERWELL_READ_ONLY", env.CHERWELL_READ_ONLY),
   };
+}
+
+/** Rejects unknown values: a typo must not silently leave a safety switch off. */
+function parseBoolean(name: string, value: string | undefined): boolean {
+  switch (value?.trim().toLowerCase() ?? "") {
+    case "true":
+    case "1":
+      return true;
+    case "":
+    case "false":
+    case "0":
+      return false;
+    default:
+      throw new Error(`Invalid ${name} "${value}". Expected true, 1, false or 0.`);
+  }
 }
