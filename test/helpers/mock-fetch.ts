@@ -6,10 +6,12 @@ export interface RecordedRequest {
   method: string;
   headers: Record<string, string>;
   body: string | null;
+  /** Raw payload when the request was sent as binary. */
+  bytes?: Buffer;
 }
 
 type QueuedResponse =
-  | { kind: "response"; status: number; text: string }
+  | { kind: "response"; status: number; text: string | Uint8Array<ArrayBuffer>; headers?: Record<string, string> }
   | { kind: "error"; error: Error };
 
 /** Replaces global fetch: returns queued responses in order and records every request. */
@@ -29,6 +31,11 @@ export class FetchMock {
 
   queueText(text: string, status = 200): this {
     this.queue.push({ kind: "response", status, text });
+    return this;
+  }
+
+  queueBytes(data: Uint8Array, headers: Record<string, string> = {}): this {
+    this.queue.push({ kind: "response", status: 200, text: new Uint8Array(data), headers });
     return this;
   }
 
@@ -60,6 +67,7 @@ export class FetchMock {
       method: init?.method ?? "GET",
       headers: { ...((init?.headers as Record<string, string>) ?? {}) },
       body,
+      ...(init?.body instanceof Uint8Array ? { bytes: Buffer.from(init.body) } : {}),
     });
 
     const next = this.queue.shift();
@@ -69,7 +77,7 @@ export class FetchMock {
     if (next.kind === "error") {
       throw next.error;
     }
-    return new Response(next.text, { status: next.status });
+    return new Response(next.text, { status: next.status, headers: next.headers });
   };
 }
 

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { CherwellApi } from "../api.js";
+import type { AttachmentDirectory } from "../attachment-files.js";
 import type { ProfileStore } from "../profiles.js";
 
 export interface ToolOptions {
@@ -8,6 +9,8 @@ export interface ToolOptions {
   readOnly?: boolean;
   /** Saved field sets; profile tools and automatic field selection are off without it. */
   profiles?: ProfileStore;
+  /** Without it, uploads are off and only inline-able attachments can be fetched. */
+  attachmentDirectory?: AttachmentDirectory;
 }
 
 export interface ToolContext {

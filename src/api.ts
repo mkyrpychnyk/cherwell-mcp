@@ -1,3 +1,4 @@
+import { Attachments } from "./attachments.js";
 import type { CherwellClient } from "./client.js";
 import { CherwellApiError } from "./errors.js";
 import { SavedSearches } from "./saved-searches.js";
@@ -65,9 +66,11 @@ export class CherwellApi {
   private readonly busObIdCache = new Map<string, string>();
   private readonly templateCache = new Map<string, BusinessObjectTemplate>();
 
+  readonly attachments: Attachments;
   readonly savedSearches: SavedSearches;
 
   constructor(private readonly client: CherwellClient) {
+    this.attachments = new Attachments(client);
     this.savedSearches = new SavedSearches(client);
   }
 

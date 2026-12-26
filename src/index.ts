@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { AttachmentDirectory } from "./attachment-files.js";
 import { loadConfig } from "./config.js";
 import { TokenManager } from "./auth.js";
 import { CherwellClient } from "./client.js";
@@ -21,6 +22,7 @@ async function main(): Promise<void> {
   registerTools(server, api, {
     readOnly: config.readOnly,
     profiles: new ProfileStore(config.profilesFile, config.baseUrl),
+    attachmentDirectory: config.attachmentsDir ? new AttachmentDirectory(config.attachmentsDir) : undefined,
   });
 
   await server.connect(new StdioServerTransport());

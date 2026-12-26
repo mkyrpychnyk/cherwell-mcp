@@ -15,6 +15,7 @@ describe("loadConfig", () => {
       CHERWELL_AUTH_MODE: "ldap",
       CHERWELL_TIMEOUT_MS: "5000",
       CHERWELL_PROFILES_FILE: "/team/profiles.json",
+      CHERWELL_ATTACHMENTS_DIR: "/team/files",
     });
 
     expect(config).toEqual({
@@ -26,6 +27,7 @@ describe("loadConfig", () => {
       timeoutMs: 5000,
       readOnly: false,
       profilesFile: "/team/profiles.json",
+      attachmentsDir: "/team/files",
     });
   });
 

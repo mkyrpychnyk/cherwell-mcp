@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { CherwellApi } from "../api.js";
+import { registerAttachmentTools } from "./attachments.js";
 import { registerProfileTools } from "./profiles.js";
 import { registerRecordTools } from "./records.js";
 import { registerSearchTools } from "./searches.js";
@@ -9,5 +10,6 @@ export function registerTools(server: McpServer, api: CherwellApi, options: Tool
   const context: ToolContext = { server, api, options };
   registerRecordTools(context);
   registerSearchTools(context);
+  registerAttachmentTools(context);
   registerProfileTools(context);
 }

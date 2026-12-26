@@ -90,6 +90,39 @@ describe("CherwellClient", () => {
     expect((error as CherwellApiError).errorCode).toBe("RECORDNOTFOUND");
   });
 
+  it("reads the V1 in-band message from the error property", async () => {
+    fetchMock.queueToken();
+    fetchMock.queueJson({ hasError: true, error: "User not found" });
+
+    await expect(client.request("api/V1/getteams")).rejects.toThrow(/User not found/);
+  });
+
+  it("re-sends the same bytes after a 401 on upload and unquotes the returned ID", async () => {
+    fetchMock.queueToken("stale").queueText("unauthorized", 401).queueToken("fresh").queueJson("att-1");
+    const data = Buffer.from([0, 255, 128, 10]);
+
+    await expect(client.upload("api/V1/upload", data)).resolves.toBe("att-1");
+
+    expect(fetchMock.last().headers["Content-Type"]).toBe("application/octet-stream");
+    expect(fetchMock.last().bytes).toEqual(data);
+  });
+
+  it("refuses downloads over the limit, declared or not", async () => {
+    fetchMock.queueToken();
+    fetchMock.queueBytes(Buffer.alloc(3), { "content-length": "11" });
+    await expect(client.download("api/V1/file", 10)).rejects.toThrow(/is 11 bytes; the limit is 10/);
+    fetchMock.queueBytes(Buffer.alloc(11));
+    await expect(client.download("api/V1/file", 10)).rejects.toThrow(/limit is 10/);
+  });
+
+  it("surfaces an in-band error returned instead of a file", async () => {
+    fetchMock.queueToken();
+    fetchMock.queueBytes(Buffer.from('{"hasError":true,"errorMessage":"No rights"}'), {
+      "content-type": "application/json",
+    });
+    await expect(client.download("api/V1/file", 100)).rejects.toThrow(/No rights/);
+  });
+
   it("does not flag responses where hasError is false", async () => {
     fetchMock.queueToken();
     fetchMock.queueJson({ hasError: false, errorMessage: null, totalRows: 0 });

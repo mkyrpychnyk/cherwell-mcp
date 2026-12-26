@@ -5,11 +5,14 @@ import { CherwellApi } from "../src/api.js";
 import { TokenManager } from "../src/auth.js";
 import { CherwellClient } from "../src/client.js";
 import { registerTools } from "../src/tools/index.js";
+import { AttachmentDirectory } from "../src/attachment-files.js";
 import { ProfileStore } from "../src/profiles.js";
 import type { ToolOptions } from "../src/tools/shared.js";
 import { testConfig } from "./helpers/mock-fetch.js";
 
 const READ_TOOLS = [
+  "get_attachment",
+  "list_attachments",
   "get_business_object",
   "get_business_object_template",
   "list_business_object_summaries",
@@ -20,8 +23,8 @@ const READ_TOOLS = [
 ];
 // Change only the local profile file, so they stay available in read-only mode.
 const LOCAL_TOOLS = ["delete_object_profile", "save_object_profile"];
-const ADDITIVE_TOOLS = ["create_business_object", "save_object_profile"];
-const DESTRUCTIVE_TOOLS = ["delete_business_object", "delete_object_profile", "update_business_object"];
+const ADDITIVE_TOOLS = ["create_business_object", "save_object_profile", "upload_attachment"];
+const DESTRUCTIVE_TOOLS = ["delete_attachment", "delete_business_object", "delete_object_profile", "update_business_object"];
 
 const ALL_TOOLS = [...READ_TOOLS, ...ADDITIVE_TOOLS, ...DESTRUCTIVE_TOOLS].sort();
 
@@ -30,6 +33,7 @@ async function listTools(options: ToolOptions) {
   const server = new McpServer({ name: "catalog-test", version: "0.0.0" });
   registerTools(server, new CherwellApi(new CherwellClient(config, new TokenManager(config))), {
     profiles: new ProfileStore(config.profilesFile, config.baseUrl),
+    attachmentDirectory: new AttachmentDirectory("unused-attachments"),
     ...options,
   });
   const client = new Client({ name: "test-client", version: "0.0.0" });
@@ -52,6 +56,12 @@ describe("tool catalog", () => {
 
   it("does not register Cherwell-modifying tools in read-only mode", async () => {
     expect(names(await listTools({ readOnly: true }))).toEqual([...READ_TOOLS, ...LOCAL_TOOLS].sort());
+  });
+
+  it("does not offer uploads without an attachments directory", async () => {
+    expect(names(await listTools({ attachmentDirectory: undefined }))).toEqual(
+      ALL_TOOLS.filter((name) => name !== "upload_attachment")
+    );
   });
 
   it("annotates every tool", async () => {

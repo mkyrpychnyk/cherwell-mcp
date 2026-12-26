@@ -16,6 +16,8 @@ export interface CherwellConfig {
   readOnly: boolean;
   /** JSON file holding the user's object profiles. */
   profilesFile: string;
+  /** The only directory attachments may be saved to or uploaded from. */
+  attachmentsDir?: string;
 }
 
 const REQUIRED_VARS = [
@@ -40,7 +42,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
         `  CHERWELL_AUTH_MODE  optional: internal (default), windows, ldap, saml\n` +
         `  CHERWELL_TIMEOUT_MS optional: per-request timeout, default 30000\n` +
         `  CHERWELL_READ_ONLY  optional: true disables every tool that modifies Cherwell\n` +
-        `  CHERWELL_PROFILES_FILE optional: object profiles, default ~/.cherwell-mcp/profiles.json`
+        `  CHERWELL_PROFILES_FILE optional: object profiles, default ~/.cherwell-mcp/profiles.json\n` +
+        `  CHERWELL_ATTACHMENTS_DIR optional: directory for saved and uploaded attachments`
     );
   }
 
@@ -65,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
     timeoutMs,
     readOnly: parseBoolean("CHERWELL_READ_ONLY", env.CHERWELL_READ_ONLY),
     profilesFile: env.CHERWELL_PROFILES_FILE?.trim() || join(homedir(), ".cherwell-mcp", "profiles.json"),
+    attachmentsDir: env.CHERWELL_ATTACHMENTS_DIR?.trim() || undefined,
   };
 }
 
