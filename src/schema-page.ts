@@ -37,6 +37,7 @@ button { cursor:pointer; } button:hover { border-color:var(--accent); } :focus-v
 [aria-pressed=true],[aria-current=true] { background:var(--soft); border-color:var(--accent); }
 nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel); padding:10px; }
 nav input { width:100%; margin-bottom:8px; }
+.leader { display:flex; } nav .leader .fold { flex:none; width:24px; padding:0; justify-content:center; align-items:center; font-size:15px; } nav .leader button:last-child { flex:1; } .members { margin-left:24px; border-left:1px solid var(--line); padding-left:4px; }
 nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { margin-bottom:6px; }
 .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:14px 0; } .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:7px 12px; } .tabs button[aria-pressed=true] { border-color:var(--accent); font-weight:600; }
 .code { font-family:ui-monospace,Consolas,monospace; font-size:13px; overflow-wrap:anywhere; }
@@ -101,6 +102,8 @@ const SCRIPT = String.raw`
   var selected = null;
   var view = { x: 0, y: 0, k: 1 };
   var layout = null;
+  var unfolded = new Set(), members = new Map();
+  data.objects.forEach(function (o) { if (byId.has(o.parent)) members.set(o.parent, (members.get(o.parent) || []).concat(o)); });
   var opened = new Set([current ? current.kind : "major"]);
 
   function $(id) { return document.getElementById(id); }
@@ -120,18 +123,33 @@ const SCRIPT = String.raw`
   function hits(field, q) { return (field.name + "\n" + field.displayName).toLowerCase().includes(q); }
   function open(id) { location.hash = "o=" + encodeURIComponent(id); }
 
+  function membersOf(o) { return members.get(o.id) || []; }
+  function rootOf(o) { while (byId.has(o.parent)) o = byId.get(o.parent); return o; }
+
   function renderList() {
     var q = query();
     var items = data.objects.map(function (o) {
       return { o: o, named: o.name.toLowerCase().includes(q), fields: q ? o.fields.filter(function (f) { return hits(f, q); }).length : 0 };
     }).filter(function (item) { return item.named || item.fields; });
+    var found = new Map(items.map(function (item) { return [item.o.id, item]; }));
+    // A group leader stays visible while any of its members match.
+    function shown(o) { return found.has(o.id) || membersOf(o).some(shown); }
+    function holdsCurrent(o) { return membersOf(o).some(function (m) { return m === current || holdsCurrent(m); }); }
+    function row(o) {
+      var item = found.get(o.id), members = membersOf(o).filter(shown);
+      var note = item && item.fields ? count(item.fields, "field") : "";
+      var button = el("button", { "aria-current": String(o === current), onclick: function () { open(o.id); } }, [el("span", {}, o.name), el("span", { class: "muted nowrap" }, note || (members.length ? String(members.length) : ""))]);
+      if (!members.length) return button;
+      var expanded = !!q || holdsCurrent(o) || unfolded.has(o.id);
+      var toggle = el("button", { class: "fold", "aria-expanded": String(expanded), "aria-label": "Members of " + o.name, onclick: function () { if (expanded) unfolded.delete(o.id); else unfolded.add(o.id); renderList(); } }, expanded ? "\u25be" : "\u25b8");
+      toggle.disabled = !!q || holdsCurrent(o);
+      return el("div", {}, [el("div", { class: "leader" }, [toggle, button])].concat(expanded ? [el("div", { class: "members" }, members.map(row))] : []));
+    }
     var groups = KINDS.map(function (kind) {
-      var own = items.filter(function (item) { return item.o.kind === kind[0]; });
-      if (!own.length) return null;
-      var group = el("details", {}, [el("summary", {}, [kind[1] + " ", el("span", { class: "muted" }, String(own.length))])].concat(own.map(function (item) {
-        var note = item.fields ? item.fields + (item.fields === 1 ? " field" : " fields") : "";
-        return el("button", { "aria-current": String(item.o === current), onclick: function () { open(item.o.id); } }, [el("span", {}, item.o.name), el("span", { class: "muted nowrap" }, note)]);
-      })));
+      var roots = data.objects.filter(function (o) { return !byId.has(o.parent) && o.kind === kind[0] && shown(o); });
+      if (!roots.length) return null;
+      var total = items.filter(function (item) { return rootOf(item.o).kind === kind[0]; }).length;
+      var group = el("details", {}, [el("summary", {}, [kind[1] + " ", el("span", { class: "muted" }, String(total))])].concat(roots.map(row)));
       group.open = !!q || opened.has(kind[0]);
       group.addEventListener("toggle", function () { if (query()) return; if (group.open) opened.add(kind[0]); else opened.delete(kind[0]); });
       return group;
@@ -217,15 +235,13 @@ const SCRIPT = String.raw`
     $("show").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.show === showing)); });
     $("shown").textContent = fields.length + " of " + current.fields.length + " shown";
     $("fields").replaceChildren.apply($("fields"), fields.map(function (f) {
-      var name = [el("strong", {}, label(f))];
       var tags = [];
-      if (f.description) name.push(el("div", { class: "desc" }, f.description));
       if (f.required) tags.push(el("span", { class: "tag required" }, "required"));
       if (f.calculated) tags.push(el("span", { class: "tag" }, "calculated"));
       if (f.autoFill) tags.push(el("span", { class: "tag", title: "Cherwell fills the value in automatically" }, "auto-fill"));
       if (f.readOnly) tags.push(el("span", { class: "tag" }, "read-only"));
       if (f.validated) tags.push(el("span", { class: "tag", title: f.details || "Cherwell checks the value" }, "validated"));
-      return el("tr", {}, [el("td", {}, name), el("td", { class: "code" }, f.name), grouped ? el("td", {}, f.category) : null, el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)].filter(Boolean));
+      return el("tr", {}, [el("td", {}, el("strong", {}, label(f))), el("td", { class: "code" }, f.name), grouped ? el("td", {}, f.category) : null, el("td", { class: "nowrap" }, f.type + (f.size ? " (" + f.size + ")" : "")), el("td", {}, tags)].filter(Boolean));
     }));
   }
 
@@ -238,7 +254,7 @@ const SCRIPT = String.raw`
 
   function renderObject() {
     $("name").textContent = current.name;
-    $("counts").textContent = KINDS.find(function (k) { return k[0] === current.kind; })[1] + " object, " + current.fields.filter(function (f) { return f.required; }).length + " of " + count(current.fields.length, "field") + " required";
+    $("counts").textContent = KINDS.find(function (k) { return k[0] === current.kind; })[1] + " object, " + current.fields.filter(function (f) { return f.required; }).length + " of " + count(current.fields.length, "field") + " required" + (byId.has(current.parent) ? ", member of " + byId.get(current.parent).name : "");
     $("tab-links").textContent = "Relationships (" + current.relationships.length + ")";
     ["fields", "links"].forEach(function (name) { $("pane-" + name).hidden = pane !== name; $("tab-" + name).setAttribute("aria-pressed", String(pane === name)); });
     fillFilter("type", function (f) { return f.type; }); fillFilter("group", function (f) { return f.category; });
@@ -376,7 +392,7 @@ const SCRIPT = String.raw`
   function route() {
     var hash = location.hash.slice(1), onMap = hash === "map";
     if (hash.slice(0, 2) === "o=") current = byId.get(decodeURIComponent(hash.slice(2))) || current;
-    if (current && !onMap) opened.add(current.kind);
+    if (current && !onMap) opened.add(rootOf(current).kind);
     $("object").hidden = onMap || !current; $("map").hidden = !onMap;
     $("show-object").setAttribute("aria-pressed", String(!onMap)); $("show-map").setAttribute("aria-pressed", String(onMap));
     renderList();

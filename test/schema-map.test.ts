@@ -2,7 +2,8 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatCardinality, type MapObject, type SchemaMap } from "../src/schema-map.js";
+import type { CherwellApi } from "../src/api.js";
+import { formatCardinality, loadSchemaMap, type MapObject, type SchemaMap } from "../src/schema-map.js";
 import { schemaDiagram } from "../src/schema-mermaid.js";
 import { renderSchemaPage } from "../src/schema-page.js";
 import { connectTools, type Harness } from "./helpers/mcp-harness.js";
@@ -96,6 +97,22 @@ describe("get_schema_map", () => {
     expect(JSON.parse(await readFile(dataFile, "utf8")).objects[0].name).toBe("Incident");
     expect(content[1].text).toMatch(/^erDiagram\n/);
     expect(content[2].text).toContain("Do not read dataFile into the conversation");
+  });
+
+  it("links group members to their leader and gives them its kind", async () => {
+    const mcpApi = {
+      getSummaries: async () => [
+        { busObId: "CI", name: "CI", major: true, group: true, groupSummaries: [{ busObId: "CI", name: "CI" }, { busObId: "PC", name: "PC" }] },
+        { busObId: "PC", name: "PC" },
+      ],
+      resolveBusObId: async (id: string) => id,
+      getSchema: async (id: string) => ({ busObId: id, name: id }),
+    } as unknown as CherwellApi;
+    const { objects } = await loadSchemaMap(mcpApi, "h");
+    expect(objects.map(({ id, kind, parent }) => [id, kind, parent])).toEqual([
+      ["ci", "major", undefined],
+      ["pc", "major", "ci"],
+    ]);
   });
 
   it("reports objects it could not read and maps the rest", async () => {

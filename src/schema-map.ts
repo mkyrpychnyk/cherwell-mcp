@@ -70,6 +70,8 @@ export type ObjectKind = (typeof OBJECT_KINDS)[number] | "other";
 export interface MapObject {
   id: string;
   kind: ObjectKind;
+  /** Id of the group leader when the object is a member of a business object group. */
+  parent?: string;
   name: string;
   fields: MapField[];
   relationships: MapRelationship[];
@@ -90,12 +92,13 @@ export async function loadSchemaMap(
   host: string,
   selection: { businessObjects?: string[]; kinds?: readonly ObjectKind[] } = {}
 ): Promise<SchemaMap> {
-  const known = flatten(await api.getSummaries("All"));
-  const kinds = new Map(known.map((summary) => [summary.busObId.toLowerCase(), kindOf(summary)]));
+  const summaries = await api.getSummaries("All");
+  const known = flatten(summaries);
+  const { kinds, parents } = describeGroups(summaries);
   const wantedKinds = selection.kinds ?? OBJECT_KINDS;
   const requested =
     selection.businessObjects ??
-    known.filter((summary) => wantedKinds.includes(kindOf(summary))).map(({ busObId }) => busObId);
+    known.map(({ busObId }) => busObId).filter((id) => wantedKinds.includes(kinds.get(id.toLowerCase()) ?? "other"));
   const names = new Map(known.map(({ busObId, name, displayName }) => [busObId.toLowerCase(), displayName || name]));
 
   const schemas = new Map<string, BusinessObjectSchema>();
@@ -132,6 +135,7 @@ export async function loadSchemaMap(
   const objects = [...schemas].map(([id, schema]) => ({
     id,
     kind: kinds.get(id) ?? "other",
+    ...(parents.has(id) && { parent: parents.get(id) }),
     name: names.get(id) ?? schema.name,
     fields: (schema.fieldDefinitions ?? []).map(toMapField).sort(byName),
     relationships: (schema.relationships ?? [])
@@ -199,7 +203,32 @@ function kindOf({ major, supporting, lookup }: BusObSummary): ObjectKind {
   return major ? "major" : lookup ? "lookup" : supporting ? "supporting" : "other";
 }
 
-function flatten(summaries: (BusObSummary & { groupSummaries?: BusObSummary[] | null })[]): BusObSummary[] {
+type GroupedSummary = BusObSummary & { groupSummaries?: GroupedSummary[] | null };
+
+/** Members without a kind of their own take the kind of their group leader, so they are not lost from the map. */
+function describeGroups(summaries: GroupedSummary[]) {
+  const kinds = new Map<string, ObjectKind>();
+  const parents = new Map<string, string>();
+  const visit = (members: GroupedSummary[], parent?: string) => {
+    for (const summary of members) {
+      const id = summary.busObId.toLowerCase();
+      // Cherwell may list a member both at the top level and inside its group; a leader may list itself.
+      if (parent && parent !== id && !parents.has(id) && parents.get(parent) !== id) {
+        parents.set(id, parent);
+      }
+      const own = kindOf(summary);
+      const kind = own === "other" && parent ? (kinds.get(parent) ?? own) : own;
+      if (kind !== "other" || !kinds.has(id)) {
+        kinds.set(id, kind);
+      }
+      visit(summary.groupSummaries ?? [], id);
+    }
+  };
+  visit(summaries ?? []);
+  return { kinds, parents };
+}
+
+function flatten(summaries: GroupedSummary[]): BusObSummary[] {
   return (summaries ?? []).flatMap((summary) => [summary, ...flatten(summary.groupSummaries ?? [])]);
 }
 
