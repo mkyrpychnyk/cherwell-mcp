@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { BusObSummary, CherwellApi } from "./api.js";
+import type { OneStep } from "./one-steps.js";
 import { renderSchemaPage } from "./schema-page.js";
 
 export interface SchemaField {
@@ -75,6 +76,10 @@ export interface MapObject {
   name: string;
   fields: MapField[];
   relationships: MapRelationship[];
+  /** One-Step Actions the API account can see. */
+  oneSteps: OneStep[];
+  /** Why the actions could not be read; an empty list alone would look like "none". */
+  oneStepsError?: string;
 }
 
 export interface SchemaMap {
@@ -102,6 +107,7 @@ export async function loadSchemaMap(
   const names = new Map(known.map(({ busObId, name, displayName }) => [busObId.toLowerCase(), displayName || name]));
 
   const schemas = new Map<string, BusinessObjectSchema>();
+  const oneSteps = new Map<string, Pick<MapObject, "oneSteps" | "oneStepsError">>();
   const failed: SchemaMap["failed"] = [];
   const queue = [...new Set(requested)];
   await Promise.all(
@@ -110,10 +116,17 @@ export async function loadSchemaMap(
         try {
           const busObId = await api.resolveBusObId(next);
           schemas.set(busObId.toLowerCase(), await api.getSchema(busObId));
+          oneSteps.set(
+            busObId.toLowerCase(),
+            await api.getOneSteps(busObId).then(
+              (found) => ({ oneSteps: found }),
+              (error) => ({ oneSteps: [], oneStepsError: messageOf(error) })
+            )
+          );
         } catch (error) {
           failed.push({
             businessObject: names.get(next.toLowerCase()) ?? next,
-            error: error instanceof Error ? error.message : String(error),
+            error: messageOf(error),
           });
         }
       }
@@ -154,6 +167,7 @@ export async function loadSchemaMap(
         };
       })
       .sort(byName),
+    ...(oneSteps.get(id) ?? { oneSteps: [] }),
   }));
 
   return { host, generatedAt: new Date().toISOString(), objects: objects.sort(byName), failed };
@@ -230,6 +244,10 @@ function describeGroups(summaries: GroupedSummary[]) {
 
 function flatten(summaries: GroupedSummary[]): BusObSummary[] {
   return (summaries ?? []).flatMap((summary) => [summary, ...flatten(summary.groupSummaries ?? [])]);
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function byName(a: { name: string }, b: { name: string }): number {

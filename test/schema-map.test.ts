@@ -107,12 +107,39 @@ describe("get_schema_map", () => {
       ],
       resolveBusObId: async (id: string) => id,
       getSchema: async (id: string) => ({ busObId: id, name: id }),
+      getOneSteps: async () => [],
     } as unknown as CherwellApi;
     const { objects } = await loadSchemaMap(mcpApi, "h");
     expect(objects.map(({ id, kind, parent }) => [id, kind, parent])).toEqual([
       ["ci", "major", undefined],
       ["pc", "major", "ci"],
     ]);
+  });
+
+  it("lists One-Steps with their folder and tells a failed read from an empty list", async () => {
+    fetchMock.queueJson(incident).queueJson({
+      root: {
+        name: "Root",
+        childItems: [{ name: "Resolve", displayName: "Resolve Incident", scope: "Global", scopeOwner: "someone" }, null],
+        childFolders: [{ name: "Email", childItems: [{ name: "Notify", description: "Mail", scope: "Team" }], childFolders: [null] }],
+      },
+    });
+    const read = async () => {
+      const { page, ...summary } = await mcp.json("get_schema_map", { businessObjects: [INCIDENT], format: "html" });
+      return { summary, object: pageData(await readFile(page, "utf8")).objects[0] };
+    };
+    const first = await read();
+    expect(first.summary).toMatchObject({ oneSteps: 2, oneStepsUnreadable: 0 });
+    expect(first.object.oneSteps).toEqual([
+      { name: "Notify", description: "Mail", scope: "Team", folder: "Email" },
+      { name: "Resolve Incident", description: "", scope: "Global", folder: "" },
+    ]);
+    expect(fetchMock.last().url).toContain(`getonestepactions/association/${INCIDENT}`);
+
+    fetchMock.queueJson(all).queueJson(incident).queueText("forbidden", 403);
+    const second = await read();
+    expect(second.summary).toMatchObject({ objects: 1, failed: [], oneStepsUnreadable: 1 });
+    expect(second.object).toMatchObject({ oneSteps: [], oneStepsError: expect.stringContaining("403") });
   });
 
   it("reports objects it could not read and maps the rest", async () => {
@@ -181,7 +208,7 @@ describe("schemaDiagram", () => {
     name: "r", description: "", cardinality, target, targetName, targetKind,
   });
   const object = (id: string, name: string, overrides: Partial<MapObject> = {}): MapObject => ({
-    id, name, kind: "major", fields: [], relationships: [], ...overrides,
+    id, name, kind: "major", fields: [], relationships: [], oneSteps: [], ...overrides,
   });
   const mapOf = (...objects: MapObject[]): SchemaMap => ({ host: "h", generatedAt: "", objects, failed: [] });
 

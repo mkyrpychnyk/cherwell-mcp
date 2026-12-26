@@ -1,3 +1,4 @@
+import { flattenOneSteps, type OneStep, type OneStepTree } from "./one-steps.js";
 import { Attachments } from "./attachments.js";
 import type { CherwellClient } from "./client.js";
 import { Directory } from "./directory.js";
@@ -148,6 +149,12 @@ export class CherwellApi {
   async getSchema(busObId: string): Promise<BusinessObjectSchema> {
     return this.client.request<BusinessObjectSchema>(
       `api/V1/getbusinessobjectschema/busobid/${encodeURIComponent(busObId)}?includerelationships=true`
+    );
+  }
+
+  async getOneSteps(busObId: string): Promise<OneStep[]> {
+    return flattenOneSteps(
+      await this.client.request<OneStepTree>(`api/V1/getonestepactions/association/${encodeURIComponent(busObId)}`)
     );
   }
 

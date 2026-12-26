@@ -71,10 +71,15 @@ const BODY = `<header>
 <main>
 <section id="object">
 <h2 id="name"></h2><span class="muted" id="counts"></span>
-<div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button></div>
+<div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button><button id="tab-steps">One-Steps</button></div>
 <div id="pane-fields">
 <div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value">Validated</button></div><label>Type <select id="type"></select></label><label id="group-label">Group <select id="group"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
 <div class="box"><table><thead><tr><th>Field</th><th>Code</th><th id="group-head">Group</th><th>Type</th><th>Properties</th></tr></thead><tbody id="fields"></tbody></table></div>
+</div>
+<div id="pane-steps" hidden>
+<p class="muted" id="steps-note"></p>
+<div id="steps-list"><div class="bar"><button class="push" id="steps-csv">Export CSV</button></div>
+<div class="box"><table><thead><tr><th>One-Step</th><th>Scope</th><th>Folder</th></tr></thead><tbody id="steps"></tbody></table></div></div>
 </div>
 <div id="pane-links" hidden>
 <div class="box" id="neighbors"></div>
@@ -256,7 +261,11 @@ const SCRIPT = String.raw`
     $("name").textContent = current.name;
     $("counts").textContent = KINDS.find(function (k) { return k[0] === current.kind; })[1] + " object, " + current.fields.filter(function (f) { return f.required; }).length + " of " + count(current.fields.length, "field") + " required" + (byId.has(current.parent) ? ", member of " + byId.get(current.parent).name : "");
     $("tab-links").textContent = "Relationships (" + current.relationships.length + ")";
-    ["fields", "links"].forEach(function (name) { $("pane-" + name).hidden = pane !== name; $("tab-" + name).setAttribute("aria-pressed", String(pane === name)); });
+    $("tab-steps").textContent = "One-Steps (" + (current.oneStepsError ? "?" : current.oneSteps.length) + ")";
+    $("steps-note").hidden = !!current.oneSteps.length; $("steps-list").hidden = !current.oneSteps.length;
+    $("steps-note").textContent = current.oneStepsError ? "Could not be read: " + current.oneStepsError : "No One-Steps are visible to the account that built this file.";
+    $("steps").replaceChildren.apply($("steps"), current.oneSteps.map(function (s) { return el("tr", { title: s.description }, [el("td", {}, el("strong", {}, s.name)), el("td", {}, s.scope), el("td", {}, s.folder)]); }));
+    ["fields", "links", "steps"].forEach(function (name) { $("pane-" + name).hidden = pane !== name; $("tab-" + name).setAttribute("aria-pressed", String(pane === name)); });
     fillFilter("type", function (f) { return f.type; }); fillFilter("group", function (f) { return f.category; });
     $("relationships").replaceChildren.apply($("relationships"), current.relationships.map(function (r) {
       var target = byId.has(r.target) ? el("button", { class: "link", onclick: function () { open(r.target); } }, r.targetName) : r.targetName;
@@ -378,13 +387,13 @@ const SCRIPT = String.raw`
 
   // Spreadsheets run cells that start with these characters as formulas.
   function cell(value) { var text = String(value); if (/^[=+\-@\t\r]/.test(text)) text = "'" + text; return '"' + text.replace(/"/g, '""') + '"'; }
-  function toCsv(rows) {
-    var head = ["Object", "Kind", "Field", "Display name", "Group", "Type", "Size", "Required", "Read-only", "Calculated", "Auto-fill", "Validated", "Details", "Description", "Target field", "Mapping notes"];
+  var FIELD_HEAD = ["Object", "Kind", "Field", "Display name", "Group", "Type", "Size", "Required", "Read-only", "Calculated", "Auto-fill", "Validated", "Details", "Description", "Target field", "Mapping notes"];
+  function toCsv(head, rows) {
     return "\ufeff" + [head].concat(rows).map(function (row) { return row.map(cell).join(","); }).join("\r\n") + "\r\n";
   }
   function fieldRows(o, fields) { return fields.map(function (f) { return [o.name, o.kind, f.name, f.displayName, f.category, f.type, f.size, f.required ? "yes" : "no", f.readOnly ? "yes" : "no", f.calculated ? "yes" : "no", f.autoFill ? "yes" : "no", f.validated ? "yes" : "no", f.details, f.description, "", ""]; }); }
-  function download(name, rows) {
-    var url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv" }));
+  function download(name, head, rows) {
+    var url = URL.createObjectURL(new Blob([toCsv(head, rows)], { type: "text/csv" }));
     el("a", { href: url, download: name.replace(/[\\/:*?"<>|]/g, "_") + ".csv" }).click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
   }
@@ -410,11 +419,14 @@ const SCRIPT = String.raw`
   $("show").addEventListener("click", function (e) { var chosen = e.target.closest("button"); if (chosen) { showing = chosen.dataset.show; renderFields(); } });
   ["kind-supporting", "kind-lookup", "outside"].forEach(function (id) { $(id).addEventListener("change", renderMap); });
   $("outside-label").hidden = !data.objects.some(function (o) { return o.relationships.some(function (r) { return !byId.has(r.target); }); });
-  ["fields", "links"].forEach(function (name) { $("tab-" + name).addEventListener("click", function () { pane = name; renderObject(); }); }); $("fit").addEventListener("click", fit);
+  ["fields", "links", "steps"].forEach(function (name) { $("tab-" + name).addEventListener("click", function () { pane = name; renderObject(); }); }); $("fit").addEventListener("click", fit);
   $("zoom-in").addEventListener("click", function () { zoomCenter(1.3); }); $("zoom-out").addEventListener("click", function () { zoomCenter(1 / 1.3); });
   $("show-object").addEventListener("click", function () { if (current) open(current.id); }); $("show-map").addEventListener("click", function () { location.hash = "map"; });
-  $("csv").addEventListener("click", function () { download(current.name, fieldRows(current, visibleFields())); });
-  $("csv-all").addEventListener("click", function () { download("cherwell-schema", data.objects.flatMap(function (o) { return fieldRows(o, o.fields); })); });
+  $("csv").addEventListener("click", function () { download(current.name, FIELD_HEAD, fieldRows(current, visibleFields())); });
+  $("steps-csv").addEventListener("click", function () {
+    download(current.name + " One-Steps", ["Object", "One-Step", "Description", "Scope", "Folder"], current.oneSteps.map(function (s) { return [current.name, s.name, s.description, s.scope, s.folder]; }));
+  });
+  $("csv-all").addEventListener("click", function () { download("cherwell-schema", FIELD_HEAD, data.objects.flatMap(function (o) { return fieldRows(o, o.fields); })); });
   window.addEventListener("hashchange", route);
   wireCanvas(); route();
 })();

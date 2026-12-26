@@ -14,7 +14,7 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
     {
       description:
         "Describe the Cherwell data model for analysis or migration: fields with types, sizes and required " +
-        "flags, and relationships between objects. Reads definitions only, no records. Returns a readable " +
+        "flags, relationships and One-Step Actions of each object. Reads definitions only, no records. Returns a readable " +
         "Mermaid diagram, the path of a local JSON file with everything, and instructions for building an " +
         "interactive page from it. With format html it saves a ready-made interactive page instead.",
       // Writes a new local file but changes nothing in Cherwell.
@@ -46,6 +46,8 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           objects: map.objects.length,
           fields: map.objects.reduce((total, object) => total + object.fields.length, 0),
           relationships: map.objects.reduce((total, object) => total + object.relationships.length, 0),
+          oneSteps: map.objects.reduce((total, object) => total + object.oneSteps.length, 0),
+          oneStepsUnreadable: map.objects.filter((object) => object.oneStepsError !== undefined).length,
           failed: map.failed,
         };
         if (format === "html") {

@@ -5,8 +5,10 @@ DATA
 { host, generatedAt, failed: [{ businessObject, error }],
   objects: [{ id, kind: "major"|"supporting"|"lookup"|"other", parent?, name,
     fields: [{ name, displayName, description, category, details, type, size, required, readOnly, calculated, autoFill, validated }],
-    relationships: [{ name, description, cardinality, target, targetName, targetKind }] }] }
+    relationships: [{ name, description, cardinality, target, targetName, targetKind }],
+    oneSteps: [{ name, description, scope, folder }], oneStepsError? }] }
 "parent" is the id of the group leader when the object is a member of a business object group.
+"oneSteps" lists only actions the API account can see; "oneStepsError" means the list could not be read, not that it is empty.
 "cardinality" reads from the object to the target: "1 → 1", "1 → N", "N → 1" or "N → N".
 "target" is the id of another object; it may be missing from "objects" when that object was not included.
 "category" is the folder (group) that organizes the field in CSM Administrator; it may be empty.
@@ -25,7 +27,7 @@ BUILD
 DESIGN: easy to analyze, not overloaded
 - Start with major objects only. Keep supporting and lookup objects in collapsed groups or behind filters.
 - Show business object groups as a tree: members folded under their leader.
-- Show one object at a time: fields in one view, relationships in another. Required fields first.
+- Show one object at a time: fields in one view, relationships in another, One-Steps with their count in a third. Required fields first.
 - For every field show the friendly name (displayName) and the code used by the API (name). Leave field descriptions out.
 - One search across object and field names. Few filters: a toggle (all, required, editable, calculated, validated), a type list and a group list.
 - List lookups as compact links rather than diagram nodes. Never draw every object at once by default.

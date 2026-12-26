@@ -84,6 +84,7 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 | Create / Update | `POST CherwellAPI/api/V1/savebusinessobject` |
 | Delete | `DELETE CherwellAPI/api/V1/deletebusinessobject/busobid/{id}/busobrecid/{recId}` |
 | Search / run saved search | `POST CherwellAPI/api/V1/getsearchresults` |
+| One-Steps of an object | `GET CherwellAPI/api/V1/getonestepactions/association/{busObId}` |
 | Object schema | `GET CherwellAPI/api/V1/getbusinessobjectschema/busobid/{id}?includerelationships=true` |
 | Quick search | `POST CherwellAPI/api/V1/getquicksearchresults` |
 | List saved searches | `GET CherwellAPI/api/V1/getsearchitems/association/{id}` |

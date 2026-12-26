@@ -92,6 +92,7 @@ Ask the user for the incident number, search names and login listed in part 1.
 | 3.28 | Ask the user for a few fields they know use an expression, a default value, or neither; compare with `calculated` and `autoFill` in the JSON | Record which kinds each flag covers. If no field in any object has `autoFill`, report that Cherwell may not return it |
 | 3.29 | List the distinct `category` values of Incident and some `details` values of validated fields (definitions only, no record data) | Groups match the field folders in CSM Administrator; record the format of `details` and whether it names the lookup |
 | 3.30 | On the HTML page, compare one business object group (for example Configuration Item) with CSM Administrator | Members are folded under their leader; none is missing or listed twice |
+| 3.31 | On the One-Steps tab of Incident, compare the count and a few names with the One-Step Manager in CSM | Same Global actions; record whether other objects' actions appear, and what `scope` and `folder` look like |
 
 ### Object profiles
 
