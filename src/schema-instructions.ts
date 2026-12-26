@@ -1,11 +1,4 @@
-/** Returned with every schema map: what the data file holds and how to answer questions from it. */
-export const SCHEMA_QUESTION_INSTRUCTIONS = `QUESTIONS
-dataFile holds the whole schema that was read. Answer questions about objects, fields, relationships and One-Steps from it.
-Search it with a script or a JSON query and print only what the answer needs; do not read the whole file into the
-conversation, it can be hundreds of KB. Name the objects and fields the answer rests on. If the data does not contain
-the answer, say so. It holds definitions only: use the search tools for records.
-
-DATA
+const SCHEMA_DATA = `DATA
 { host, generatedAt, failed: [{ businessObject, error }],
   objects: [{ id, kind: "major"|"supporting"|"lookup"|"other", parent?, name,
     fields: [{ name, displayName, description, category, details, type, size, required, readOnly, calculated, autoFill, validated }],
@@ -20,8 +13,19 @@ DATA
 is not a documented property.
 "validated" means validation is defined; "details" holds the attributes Cherwell reports about it.`;
 
-/** Returned next to a schema data file: how to turn it into a page without reading it all into the chat. */
+/** Returned with format json: how to answer questions from the data file. */
+export const SCHEMA_QUESTION_INSTRUCTIONS = `QUESTIONS
+dataFile holds the whole schema that was read. Answer questions about objects, fields, relationships and One-Steps from it.
+Search it with a script or a JSON query and print only what the answer needs; do not read the whole file into the
+conversation, it can be hundreds of KB. Name the objects and fields the answer rests on. If the data does not contain
+the answer, say so. It holds definitions only: use the search tools for records.
+
+${SCHEMA_DATA}`;
+
+/** Returned with format data: how to turn it into a page without reading it all into the chat. */
 export const SCHEMA_PAGE_INSTRUCTIONS = `Show the mermaid diagram for a quick overview. If the user wants an interactive page, build it from dataFile:
+
+${SCHEMA_DATA}
 
 BUILD
 1. Work with a script: never copy dataFile into the page or the conversation by hand.

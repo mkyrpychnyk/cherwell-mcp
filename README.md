@@ -19,7 +19,7 @@ One-Step, in a single HTML file you can open offline.
 
 ### Ask questions about it
 
-The assistant gets the same schema as searchable data: all objects, fields, relationships and One-Steps on the map. Ask in
+The assistant can also fetch the same schema as searchable data: all objects, fields, relationships and One-Steps. Ask in
 your own words, and it looks up the answer for you:
 
 | You ask | The assistant finds |
@@ -155,7 +155,7 @@ claude mcp add cherwell \
 | `update_business_object` | Update selected fields of an existing record |
 | `delete_business_object` | Permanently delete a record |
 | `search_business_objects` | Filtered search with paging and field selection |
-| `get_schema_map` | [Data model](#schema-map) as a Mermaid diagram and JSON, or as an interactive HTML page |
+| `get_schema_map` | [Data model](#schema-map) as an interactive HTML page, searchable JSON, or a Mermaid diagram |
 | `quick_search` | Full-text search across several objects at once |
 | `list_saved_searches` | Searches saved in Cherwell for an object, with scope and folder |
 | `run_saved_search` | Run a saved search by name or ID, with prompts and paging |
@@ -186,12 +186,13 @@ per object: only those the API account can see, without their steps.
 The tool makes two requests per object, so mapping a large system takes a while. Pass `businessObjects` or `kinds` to
 limit it.
 
-- It always saves the full schema as a JSON file that the assistant searches to answer your questions. The client must be
-  able to read local files, as Claude Code can.
-- By default it also returns a small Mermaid diagram and instructions the assistant follows to build an interactive page
-  for your question. For that, the client must be able to write files too.
-- With `format: "html"` it also saves a standard interactive page: searchable objects, fields, relationships, a map
-  and CSV export for field mapping. The page is one file and makes no network requests.
+The assistant picks the `format` that fits your request:
+
+| `format` | Result |
+|---|---|
+| `html` | A standard interactive page: searchable objects, fields, relationships, a map and CSV export for field mapping. One file, no network requests. |
+| `json` | A JSON file with the full schema, which the assistant searches to answer your questions. The client must be able to read local files, as Claude Code can. |
+| `data` (default) | A small Mermaid diagram, the same JSON file and instructions for building a custom page. The client must be able to read and write files. |
 
 Files are stored in `~/.cherwell-mcp/schemas/`. They reveal how your system is built, so share them with care.
 

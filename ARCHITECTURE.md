@@ -64,7 +64,7 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
   overwriting, real paths checked after resolving symbolic links.
 - **schema-map.ts** — reads object schemas four at a time into one compact model; a failed object is reported, not
   fatal. **schema-mermaid.ts** draws a deliberately limited diagram, **schema-instructions.ts** tells the model how
-  to answer questions from the JSON file (saved with every map) and build a page from it, **schema-page.ts** renders the standard page (CSP blocks all requests).
+  to answer questions from the JSON file and build a page from it, **schema-page.ts** renders the standard page (CSP blocks all requests).
 - **instructions.ts** — server instructions that tell the model to consult object profiles.
 - **tools/** — one module per area plus `shared.ts`; modifying tools are skipped in read-only mode. MCP tools (see catalog). Handlers validate input with zod, call `api.ts`, and
   return pretty-printed JSON; failures return `isError: true` with a readable message.

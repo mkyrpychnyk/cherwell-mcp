@@ -14,10 +14,10 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
     {
       description:
         "Describe the Cherwell data model for analysis or migration: fields with types, sizes and required " +
-        "flags, relationships and One-Step Actions of each object. Reads definitions only, no records. Returns a readable " +
-        "Mermaid diagram, the path of a local JSON file with everything, and instructions for building an " +
-        "interactive page from it. With format html it also saves a ready-made interactive page. Search the JSON file " +
-        "to answer questions about the data model; call this again only if the schema may have changed.",
+        "flags, relationships and One-Step Actions of each object. Reads definitions only, no records. Choose the format " +
+        "by need: html saves a ready-made interactive page for the user; json saves the full schema as a file you search " +
+        "to answer questions about the data model (reuse the file unless the schema may have changed); data returns a " +
+        "Mermaid diagram, the same file and instructions for building a custom page.",
       // Writes a new local file but changes nothing in Cherwell.
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
       inputSchema: z.object({
@@ -31,7 +31,10 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           .min(1)
           .optional()
           .describe("Kinds to include when businessObjects is omitted. Defaults to all three."),
-        format: z.enum(["data", "html"]).default("data").describe("data for a custom page, html for the standard one."),
+        format: z
+          .enum(["data", "html", "json"])
+          .default("data")
+          .describe("html: standard page. json: searchable file for questions. data: diagram and custom page."),
       }),
     },
     async ({ businessObjects, kinds, format }) => {
@@ -42,7 +45,6 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           throw new Error(`No schema could be read, so no file was created. ${reasons}`);
         }
 
-        const dataFile = await saveSchemaMap(schemaMaps.directory, map, "json");
         const summary = {
           objects: map.objects.length,
           fields: map.objects.reduce((total, object) => total + object.fields.length, 0),
@@ -52,10 +54,13 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           failed: map.failed,
         };
         if (format === "html") {
-          const page = await saveSchemaMap(schemaMaps.directory, map, "html");
+          return ok({ page: await saveSchemaMap(schemaMaps.directory, map, "html"), ...summary });
+        }
+        const dataFile = await saveSchemaMap(schemaMaps.directory, map, "json");
+        if (format === "json") {
           return {
             content: [
-              ...ok({ page, dataFile, ...summary }).content,
+              ...ok({ dataFile, ...summary }).content,
               { type: "text" as const, text: SCHEMA_QUESTION_INSTRUCTIONS },
             ],
           };
@@ -65,7 +70,7 @@ export function registerSchemaTools({ server, api, options: { schemaMaps } }: To
           content: [
             ...ok({ dataFile, ...summary, omittedFromDiagram: omitted }).content,
             { type: "text" as const, text: mermaid },
-            { type: "text" as const, text: `${SCHEMA_QUESTION_INSTRUCTIONS}\n\n${SCHEMA_PAGE_INSTRUCTIONS}` },
+            { type: "text" as const, text: SCHEMA_PAGE_INSTRUCTIONS },
           ],
         };
       } catch (error) {

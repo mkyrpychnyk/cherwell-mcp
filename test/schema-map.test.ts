@@ -96,7 +96,8 @@ describe("get_schema_map", () => {
     expect(objects).toBe(1);
     expect(JSON.parse(await readFile(dataFile, "utf8")).objects[0].name).toBe("Incident");
     expect(content[1].text).toMatch(/^erDiagram\n/);
-    expect(content[2].text).toContain("do not read the whole file into the");
+    expect(content[2].text).toContain("never copy dataFile into the page or the conversation");
+    expect(content[2].text).not.toContain("QUESTIONS");
     expect(content[2].text).toContain("BUILD");
   });
 
@@ -117,13 +118,20 @@ describe("get_schema_map", () => {
     ]);
   });
 
-  it("saves searchable data next to the ready-made page", async () => {
+  it("returns only what each format is for", async () => {
     fetchMock.queueJson(incident);
-    const { content } = await mcp.call("get_schema_map", { businessObjects: [INCIDENT], format: "html" });
-    const { page, dataFile } = JSON.parse(content[0].text);
-    expect(page.replace(/html$/, "json")).toBe(dataFile);
-    expect(JSON.parse(await readFile(dataFile, "utf8"))).toEqual(pageData(await readFile(page, "utf8")));
-    expect(content[1].text).toContain("Answer questions about objects");
+    const html = (await mcp.call("get_schema_map", { businessObjects: [INCIDENT], format: "html" })).content;
+    expect(html).toHaveLength(1);
+    expect(JSON.parse(html[0].text)).not.toHaveProperty("dataFile");
+    expect(await readdir(directory)).toEqual([expect.stringMatching(/\.html$/)]);
+
+    fetchMock.queueJson(all).queueJson(incident);
+    const json = (await mcp.call("get_schema_map", { businessObjects: [INCIDENT], format: "json" })).content;
+    expect(json).toHaveLength(2);
+    const { dataFile } = JSON.parse(json[0].text);
+    expect(JSON.parse(await readFile(dataFile, "utf8")).objects[0].name).toBe("Incident");
+    expect(json[1].text).toContain("Answer questions about objects");
+    expect(json[1].text).not.toContain("BUILD");
   });
 
   it("lists One-Steps with their folder and tells a failed read from an empty list", async () => {
