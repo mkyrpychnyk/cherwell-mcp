@@ -1,23 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { CherwellApi } from "./api.js";
-import { compactRecord, compactSearchResult, compactSummaries, compactTemplate } from "./format.js";
-
-const businessObject = z
-  .string()
-  .min(1)
-  .describe('Business object name (e.g. "Incident") or its 32-character busObId.');
-
-const recId = z.string().min(1).describe("Internal record ID (busObRecId) of the record.");
-
-const publicId = z.string().min(1).describe("Public ID of the record (e.g. incident number).");
-
-const raw = z
-  .boolean()
-  .default(false)
-  .describe(
-    "Return the untouched Cherwell response instead of the compact form. Verbose — a single record can exceed 100 KB."
-  );
+import type { CherwellApi } from "../api.js";
+import { compactRecord, compactSearchResult, compactSummaries, compactTemplate } from "../format.js";
+import { businessObject, fail, ok, publicId, raw, recId } from "./shared.js";
 
 const filterSchema = z.object({
   fieldName: z.string().min(1).describe('Field name or display name, e.g. "Status".'),
@@ -25,18 +10,7 @@ const filterSchema = z.object({
   value: z.string().describe("Value to compare against."),
 });
 
-function ok(data: unknown) {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
-}
-
-function fail(error: unknown) {
-  return {
-    content: [{ type: "text" as const, text: error instanceof Error ? error.message : String(error) }],
-    isError: true,
-  };
-}
-
-export function registerTools(server: McpServer, api: CherwellApi): void {
+export function registerRecordTools(server: McpServer, api: CherwellApi): void {
   server.registerTool(
     "list_business_object_summaries",
     {

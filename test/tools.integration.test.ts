@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { CherwellApi } from "../src/api.js";
 import { TokenManager } from "../src/auth.js";
 import { CherwellClient } from "../src/client.js";
-import { registerTools } from "../src/tools.js";
+import { registerTools } from "../src/tools/index.js";
 import { FetchMock, testConfig } from "./helpers/mock-fetch.js";
 
 const INCIDENT_ID = "6dd53665c0c24cab86870a21cf6434ae";

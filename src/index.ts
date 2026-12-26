@@ -5,7 +5,7 @@ import { loadConfig } from "./config.js";
 import { TokenManager } from "./auth.js";
 import { CherwellClient } from "./client.js";
 import { CherwellApi } from "./api.js";
-import { registerTools } from "./tools.js";
+import { registerTools } from "./tools/index.js";
 
 async function main(): Promise<void> {
   // stdout is the MCP protocol channel — all diagnostics must go to stderr.
