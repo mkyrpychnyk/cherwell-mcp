@@ -3,7 +3,7 @@
 A [Model Context Protocol](https://modelcontextprotocol.io) server (stdio) for the
 **Cherwell CSM REST API**. It lets MCP clients (Claude Code, Claude Desktop, etc.)
 create, read, update, delete and search Cherwell business objects — Incidents,
-Problems, Changes, or any custom object.
+Problems, Changes, or any custom object — and work with saved searches, attachments, users and teams.
 
 ## Requirements
 
@@ -13,7 +13,8 @@ Problems, Changes, or any custom object.
 
 ## Configuration
 
-All configuration is provided via environment variables — no config files, no CLI flags:
+The server is configured via environment variables. The only file it keeps is the optional
+[object profiles](#object-profiles) file:
 
 | Variable | Required | Description |
 |---|---|---|
@@ -23,8 +24,11 @@ All configuration is provided via environment variables — no config files, no 
 | `CHERWELL_PASSWORD` | yes | Cherwell user password |
 | `CHERWELL_AUTH_MODE` | no | `internal` (default), `windows`, `ldap`, or `saml` |
 | `CHERWELL_TIMEOUT_MS` | no | Per-request timeout in milliseconds, default `30000` |
+| `CHERWELL_READ_ONLY` | no | `true` or `1` removes every tool that modifies Cherwell; default `false` |
+| `CHERWELL_PROFILES_FILE` | no | Object profiles file, default `~/.cherwell-mcp/profiles.json` |
+| `CHERWELL_ATTACHMENTS_DIR` | no | The only directory attachments are saved to or uploaded from. Unset: no uploads, and files that cannot be shown in the chat are refused |
 
-The server exits with a descriptive error at startup if a required variable is missing.
+The server exits with a descriptive error at startup if a required variable is missing or a value is invalid.
 
 ## Usage
 
@@ -69,10 +73,53 @@ claude mcp add cherwell \
 | `update_business_object` | Update selected fields of an existing record |
 | `delete_business_object` | Permanently delete a record |
 | `search_business_objects` | Filtered search with paging and field selection |
+| `list_saved_searches` | Searches saved in Cherwell for an object, with scope and folder |
+| `run_saved_search` | Run a saved search by name or ID, with prompts and paging |
+| `list_attachments` | Files and links attached to a record |
+| `get_attachment` | Show an image or short text; save any other file to `CHERWELL_ATTACHMENTS_DIR` |
+| `upload_attachment` | Attach a file from `CHERWELL_ATTACHMENTS_DIR` to a record |
+| `delete_attachment` | Permanently remove an attachment |
+| `get_user` | Look up a user by login or public ID |
+| `list_teams` / `get_user_teams` | All teams / the teams of one user |
+| `add_user_to_team` / `remove_user_from_team` | Change team membership |
+| `list_object_profiles` / `save_object_profile` / `delete_object_profile` | Manage object profiles |
+
+Every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`) so clients can decide when to ask
+for confirmation.
 
 Everywhere a business object is expected, tools accept either its **name** (`Incident`) or its
 32-character **busObId**. Fields are addressed by **name or display name**; the server resolves
 them to Cherwell field IDs internally.
+
+### Object profiles
+
+Tell the assistant once which fields you work with, and it stops asking:
+
+> For incidents I only need ID, status, short description and owner. Set Source to "Chat" on new ones.
+
+The server checks the names against the Cherwell schema and stores a profile, separately for each Cherwell host:
+
+```json
+{
+  "csm.example.com": {
+    "6dd53665c0c24cab86870a21cf6434ae": {
+      "name": "Incident",
+      "read": ["IncidentID", "Status", "ShortDescription", "OwnedBy"],
+      "create": { "fields": ["ShortDescription", "Priority"], "defaults": { "Source": "Chat" } },
+      "update": ["Status", "OwnedBy"],
+      "notes": "Fill CloseDescription before closing."
+    }
+  }
+}
+```
+
+- `read` applies to `get_business_object` and `search_business_objects` when no `fields` are passed; the
+  response then contains `profileApplied: true`. Pass `allFields: true` or `raw: true` to bypass it.
+- `create.defaults` fill in fields left out on create and are reported as `profileDefaultsApplied`.
+- `create.fields`, `update` and `notes` are guidance for the assistant; other fields remain allowed.
+
+The file contains no credentials or record data. Edit it by hand, or point `CHERWELL_PROFILES_FILE` at a
+shared copy to use the same profiles across a team.
 
 ### Response size
 
@@ -120,7 +167,11 @@ npm start         # run the compiled server (needs CHERWELL_* env vars)
 
 - Credentials live only in environment variables and are never included in tool output or logs.
 - The account's Cherwell permissions bound what the tools can do — use a least-privilege account.
-- `delete_business_object` is irreversible; grant it deliberately.
+- `delete_business_object` and `delete_attachment` are irreversible; grant them deliberately.
+- `CHERWELL_READ_ONLY=true` is enforced by the server: modifying tools are not registered. Annotations are only
+  hints to the client. Local actions (profiles, saving attachments) remain available.
+- Text in tickets and attachments is untrusted and may try to steer the assistant. Uploads are therefore limited
+  to `CHERWELL_ATTACHMENTS_DIR`, with symbolic links resolved. Use a dedicated directory, not your home directory.
 
 ## License
 
