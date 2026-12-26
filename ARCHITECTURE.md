@@ -124,8 +124,9 @@ full create → read → update → verify → delete cycle (test incident creat
 left behind). Field-name → field-ID mapping works with the IDs returned by
 `getbusinessobjecttemplate`.
 
-**Not yet verified live:** everything added in 0.2 (saved searches, attachments, users and teams). The routes and
-payloads come from public clients of the Cherwell API and are covered only by tests with mocked responses.
+The tools added in 0.2 (object profiles, saved searches, attachments, users and teams) were tested against a live
+instance in December 2026. That test showed that the upload call returns the ID of the stored file, not of the
+attachment, so `upload_attachment` looks the attachment ID up afterwards.
 
 ## Configuration (environment variables)
 
