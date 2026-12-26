@@ -40,7 +40,7 @@ claude mcp add cherwell \
   --env CHERWELL_CLIENT_ID=<client-key> \
   --env CHERWELL_USERNAME=<user> \
   --env CHERWELL_PASSWORD=<password> \
-  -- npx -y cherwell-mcp
+  -- npx -y cherwell-mcp@latest
 ```
 
 ### Claude Desktop / generic MCP client
@@ -50,7 +50,7 @@ claude mcp add cherwell \
   "mcpServers": {
     "cherwell": {
       "command": "npx",
-      "args": ["-y", "cherwell-mcp"],
+      "args": ["-y", "cherwell-mcp@latest"],
       "env": {
         "CHERWELL_BASE_URL": "https://csm.example.com",
         "CHERWELL_CLIENT_ID": "<client-key>",

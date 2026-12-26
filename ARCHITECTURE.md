@@ -146,6 +146,8 @@ attachment, so `upload_attachment` looks the attachment ID up afterwards.
 
 - Package `cherwell-mcp`, `"type": "module"`, `bin: { "cherwell-mcp": "dist/index.js" }`.
 - Only `dist/`, `README.md`, `LICENSE` are published (`files` allowlist); `prepublishOnly` builds.
+- Release: raise the version in `package.json`, `package-lock.json` and `src/index.ts`, merge to `main`, then push the
+  tag `v<version>`. `.github/workflows/publish.yml` tests, builds and publishes through npm trusted publishing (no token).
 - Runtime deps: `@modelcontextprotocol/server`, `zod`. Node ≥ 20 (built-in `fetch`).
 - Consumers run it via `npx cherwell-mcp` from any MCP client config.
 
