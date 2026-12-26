@@ -3,6 +3,7 @@ import { CherwellApiError } from "./errors.js";
 
 export interface Attachment {
   attachmentId: string;
+  attachmentFileId?: string | null;
   attachmentFileName?: string | null;
   attachmentFileType?: string | null;
   attachmentType?: string | null;
@@ -15,6 +16,13 @@ export interface Attachment {
 export interface RecordRef {
   recId?: string;
   publicId?: string;
+}
+
+export interface UploadResult {
+  /** The record's attachment ID, as list_attachments shows it; undefined if it could not be looked up. */
+  attachmentId?: string;
+  /** The ID Cherwell returns from the upload call. It names the stored file, not the attachment. */
+  attachmentFileId: string;
 }
 
 export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
@@ -61,17 +69,20 @@ export class Attachments {
     );
   }
 
-  /** Uploads in parts; Cherwell appends every part after the first to the ID the first one returned. */
+  /**
+   * Uploads in parts; Cherwell appends every part after the first to the ID the first one returned.
+   * That ID is the attachment's file ID, not its attachment ID, so the attachment is looked up afterwards.
+   */
   async upload(
     busObId: string,
     ref: RecordRef,
     file: { name: string; data: Buffer; displayName?: string }
-  ): Promise<string> {
-    let attachmentId: string | undefined;
+  ): Promise<UploadResult> {
+    let fileId: string | undefined;
     for (let offset = 0; offset < file.data.length; offset += UPLOAD_PART_BYTES) {
       const query = new URLSearchParams();
-      if (attachmentId) {
-        query.set("attachmentid", attachmentId);
+      if (fileId) {
+        query.set("attachmentid", fileId);
       }
       if (file.displayName) {
         query.set("displaytext", file.displayName);
@@ -83,21 +94,33 @@ export class Attachments {
 
       try {
         const returnedId = await this.client.upload(path, file.data.subarray(offset, offset + UPLOAD_PART_BYTES));
-        attachmentId ??= returnedId;
+        fileId ??= returnedId;
       } catch (error) {
-        if (attachmentId) {
+        if (fileId) {
           throw new CherwellApiError(
-            `Upload stopped at byte ${offset} of ${file.data.length}; an incomplete attachment ${attachmentId} ` +
-              `may remain on the record. ${error instanceof Error ? error.message : String(error)}`
+            `Upload stopped at byte ${offset} of ${file.data.length}; an incomplete attachment (file ID ${fileId}) ` +
+              `may remain on the record. Use list_attachments to find and delete it. ` +
+              `${error instanceof Error ? error.message : String(error)}`
           );
         }
         throw error;
       }
-      if (!attachmentId) {
+      if (!fileId) {
         throw new CherwellApiError("Cherwell accepted the upload but did not return an attachment ID.");
       }
     }
-    return attachmentId!;
+    return { attachmentId: await this.findByFileId(busObId, ref, fileId!), attachmentFileId: fileId! };
+  }
+
+  /** The upload already succeeded, so a failed lookup is reported as a missing ID, not as an error. */
+  private async findByFileId(busObId: string, ref: RecordRef, fileId: string): Promise<string | undefined> {
+    try {
+      const wanted = fileId.toLowerCase();
+      const attachments = await this.list(busObId, ref);
+      return attachments.find((item) => item.attachmentFileId?.toLowerCase() === wanted)?.attachmentId;
+    } catch {
+      return undefined;
+    }
   }
 
   async delete(busObId: string, ref: RecordRef, attachmentId: string): Promise<unknown> {
