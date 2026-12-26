@@ -93,6 +93,7 @@ Ask the user for the incident number, search names and login listed in part 1.
 | 3.29 | List the distinct `category` values of Incident and some `details` values of validated fields (definitions only, no record data) | Groups match the field folders in CSM Administrator; record the format of `details` and whether it names the lookup |
 | 3.30 | On the HTML page, compare one business object group (for example Configuration Item) with CSM Administrator | Members are folded under their leader; none is missing or listed twice |
 | 3.31 | On the One-Steps tab of Incident, compare the count and a few names with the One-Step Manager in CSM | Same Global actions; record whether other objects' actions appear, and what `scope` and `folder` look like |
+| 3.32 | On the Map tab, select a group leader; use "Expand group on map", then collapse it again | One box with the member count; expanding shows members with dashed lines, links stay correct |
 
 ### Object profiles
 

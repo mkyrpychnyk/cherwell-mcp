@@ -26,7 +26,7 @@ BUILD
 
 DESIGN: easy to analyze, not overloaded
 - Start with major objects only. Keep supporting and lookup objects in collapsed groups or behind filters.
-- Show business object groups as a tree: members folded under their leader.
+- Show business object groups as a tree: members folded under their leader. On a map, draw a group as one box that can be expanded.
 - Show one object at a time: fields in one view, relationships in another, One-Steps with their count in a third. Required fields first.
 - For every field show the friendly name (displayName) and the code used by the API (name). Leave field descriptions out.
 - One search across object and field names. Few filters: a toggle (all, required, editable, calculated, validated), a type list and a group list.

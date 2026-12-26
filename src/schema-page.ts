@@ -37,6 +37,7 @@ button { cursor:pointer; } button:hover { border-color:var(--accent); } :focus-v
 [aria-pressed=true],[aria-current=true] { background:var(--soft); border-color:var(--accent); }
 nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel); padding:10px; }
 nav input { width:100%; margin-bottom:8px; }
+svg .membership { stroke-dasharray:4 4; }
 .leader { display:flex; } nav .leader .fold { flex:none; width:24px; padding:0; justify-content:center; align-items:center; font-size:15px; } nav .leader button:last-child { flex:1; } .members { margin-left:24px; border-left:1px solid var(--line); padding-left:4px; }
 nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { margin-bottom:6px; }
 .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:14px 0; } .tabs button { border:0; border-bottom:2px solid transparent; border-radius:0; background:none; padding:7px 12px; } .tabs button[aria-pressed=true] { border-color:var(--accent); font-weight:600; }
@@ -107,7 +108,7 @@ const SCRIPT = String.raw`
   var selected = null;
   var view = { x: 0, y: 0, k: 1 };
   var layout = null;
-  var unfolded = new Set(), members = new Map();
+  var expandedGroups = new Set(), unfolded = new Set(), members = new Map();
   data.objects.forEach(function (o) { if (byId.has(o.parent)) members.set(o.parent, (members.get(o.parent) || []).concat(o)); });
   var opened = new Set([current ? current.kind : "major"]);
 
@@ -183,7 +184,7 @@ const SCRIPT = String.raw`
   function nodeBox(x, y, w, item, extra) {
     var known = byId.has(item.id);
     var attrs = { class: "node " + (known ? "known " + byId.get(item.id).kind : "outside") + (extra || ""), transform: "translate(" + x + "," + y + ")" };
-    var node = svg("g", attrs, [svg("title", {}, item.name + (known ? "" : " (not in this map)")), svg("rect", { x: -w / 2, y: -15, width: w, height: 30, rx: 6 }), svg("text", { "text-anchor": "middle", y: 4 }, cut(item.name, Math.floor(w / 7.2)))]);
+    var node = svg("g", attrs, [svg("title", {}, item.name + (known ? "" : " (not in this map)")), svg("rect", { x: -w / 2, y: -15, width: w, height: 30, rx: 6 }), svg("text", { "text-anchor": "middle", y: 4 }, cut(item.name, Math.floor(w / 6.4) - (item.suffix || "").length) + (item.suffix || ""))]);
     return node;
   }
 
@@ -274,15 +275,38 @@ const SCRIPT = String.raw`
     renderNeighbors(); renderFields();
   }
 
+  // Group members share one box with their leader until the group is expanded.
+  function boxOf(o) {
+    var box = o;
+    for (var up = o; byId.has(up.parent);) { up = byId.get(up.parent); if (!expandedGroups.has(up.id)) box = up; }
+    return box;
+  }
+  function contentOf(box) { return data.objects.filter(function (o) { return boxOf(o) === box; }); }
+  function linkedTo(box) {
+    var ids = new Set();
+    contentOf(box).forEach(function (o) { neighborsOf(o).forEach(function (n) { if (byId.has(n.id)) ids.add(boxOf(byId.get(n.id)).id); }); });
+    ids.delete(box.id);
+    return ids;
+  }
+  function setExpanded(leader, expand) {
+    if (expand) expandedGroups.add(leader.id); else expandedGroups.delete(leader.id);
+    selected = leader.id; renderMap();
+  }
+
   // The map stays readable by showing supporting and lookup objects only around the selected object.
   // Without major objects in the file there is nothing to declutter, so everything is shown.
-  function mapFilter() {
+  function shownBoxes() {
     var hasMajor = data.objects.some(function (o) { return o.kind === "major"; });
-    var near = new Set(byId.has(selected) ? neighborsOf(byId.get(selected)).map(function (n) { return n.id; }) : []);
-    return function (o) {
-      if (!hasMajor || o.kind === "major" || o.id === selected) return true;
-      return near.has(o.id) && (o.kind === "lookup" ? $("kind-lookup").checked : $("kind-supporting").checked);
-    };
+    var near = byId.has(selected) ? linkedTo(byId.get(selected)) : new Set(), depends = false;
+    function shown(o) {
+      if (!hasMajor || o.kind === "major") return true;
+      if (byId.has(o.parent) && shown(byId.get(o.parent))) return true;
+      var visible = o.id === selected || near.has(o.id) && (o.kind === "lookup" ? $("kind-lookup").checked : $("kind-supporting").checked);
+      depends = depends || visible;
+      return visible;
+    }
+    var boxes = data.objects.filter(function (o) { return boxOf(o) === o && shown(o); });
+    return { boxes: boxes, dependsOnSelection: depends };
   }
   function select(id) {
     selected = id;
@@ -291,17 +315,23 @@ const SCRIPT = String.raw`
 
   function graph() {
     var nodes = new Map(), edges = new Map(), outside = $("outside").checked;
-    var shown = data.objects.filter(mapFilter());
-    shown.forEach(function (o) { nodes.set(o.id, { id: o.id, name: o.name }); });
-    shown.forEach(function (o) {
+    var shown = shownBoxes();
+    shown.boxes.forEach(function (o) { var inside = contentOf(o).length - 1; nodes.set(o.id, { id: o.id, name: o.name, suffix: inside ? " (" + inside + ")" : "" }); });
+    data.objects.forEach(function (o) {
+      var from = boxOf(o).id;
+      if (!nodes.has(from)) return;
       o.relationships.forEach(function (r) {
-        var target = r.target || r.targetName;
+        var target = byId.has(r.target) ? boxOf(byId.get(r.target)).id : r.target || r.targetName;
         if (!nodes.has(target)) { if (!outside || byId.has(target)) return; nodes.set(target, { id: target, name: r.targetName }); }
-        if (target === o.id) return;
-        edges.set([o.id, target].sort().join("|"), { a: nodes.get(o.id), b: nodes.get(target) });
+        if (target === from) return;
+        edges.set([from, target].sort().join("|"), { a: nodes.get(from), b: nodes.get(target) });
       });
     });
-    return { partial: shown.some(function (o) { return o.kind !== "major"; }), nodes: Array.from(nodes.values()), edges: Array.from(edges.values()) };
+    shown.boxes.forEach(function (o) {
+      var key = [o.id, o.parent].sort().join("|");
+      if (nodes.has(o.parent) && !edges.has(key)) edges.set(key, { a: nodes.get(o.parent), b: nodes.get(o.id), membership: true });
+    });
+    return { partial: shown.dependsOnSelection, nodes: Array.from(nodes.values()), edges: Array.from(edges.values()) };
   }
 
   // Deterministic force layout: the same schema always produces the same picture.
@@ -348,7 +378,7 @@ const SCRIPT = String.raw`
   function renderMap() {
     layout = arrange(graph());
     var root = svg("g");
-    layout.edges.forEach(function (e) { e.line = svg("line", { class: "edge", x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y }); root.append(e.line); });
+    layout.edges.forEach(function (e) { e.line = svg("line", { class: "edge" + (e.membership ? " membership" : ""), x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y }); root.append(e.line); });
     layout.nodes.forEach(function (n) { n.box = nodeBox(n.x, n.y, 150, n); n.box.dataset.id = n.id; root.append(n.box); });
     $("canvas").replaceChildren(root);
     if (selected && !layout.nodes.some(function (n) { return n.id === selected; })) selected = null;
@@ -364,12 +394,18 @@ const SCRIPT = String.raw`
     $("details").hidden = !node;
     $("hint").hidden = !!node || !($("kind-supporting").checked || $("kind-lookup").checked);
     if (!node) return;
-    var parts = [el("h2", {}, node.name)];
+    var parts = [el("h2", {}, o ? o.name : node.name)];
     if (o) {
       var required = o.fields.filter(function (f) { return f.required; });
-      parts.push(el("p", { class: "muted" }, count(o.fields.length, "field") + ", " + count(near.size - 1, "related object")));
-      var shown = mapFilter(), hidden = neighborsOf(o).filter(function (n) { return byId.has(n.id) && !shown(byId.get(n.id)); }).length;
+      parts.push(el("p", { class: "muted" }, count(o.fields.length, "field") + ", " + count(layout.edges.filter(function (e) { return !e.membership && (e.a.id === selected || e.b.id === selected); }).length, "related object")));
+      var drawn = new Set(layout.nodes.map(function (n) { return n.id; })), hidden = Array.from(linkedTo(o)).filter(function (id) { return !drawn.has(id); }).length;
       if (hidden) parts.push(el("p", { class: "muted" }, count(hidden, "more related object") + ": turn on Supporting or Lookups to see them"));
+      if (membersOf(o).length) {
+        var expand = !expandedGroups.has(o.id);
+        parts.push(el("button", { id: "expand", onclick: function () { setExpanded(o, expand); } }, expand ? "Expand group on map" : "Collapse group on map"));
+        parts.push(el("p", {}, el("strong", {}, count(membersOf(o).length, "group member"))), el("ul", {}, membersOf(o).map(function (m) { return el("li", {}, el("button", { class: "link", onclick: function () { open(m.id); } }, m.name)); })));
+      }
+      if (byId.has(o.parent)) parts.push(el("p", {}, el("button", { onclick: function () { setExpanded(byId.get(o.parent), false); } }, "Collapse into " + byId.get(o.parent).name)));
       parts.push(el("strong", {}, "Required fields"), el("ul", {}, required.length ? required.map(function (f) { return el("li", {}, label(f) + " (" + f.type + ")"); }) : [el("li", { class: "muted" }, "none")]));
       parts.push(el("button", { onclick: function () { open(o.id); } }, "Open object"));
     } else parts.push(el("p", { class: "muted" }, "This object is not included in this file."));
