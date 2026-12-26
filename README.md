@@ -13,7 +13,7 @@ One-Step, in a single HTML file you can open offline.
 
 > Build an interactive schema map of our Cherwell.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="docs/images/group-map-light.png"></picture>
+<a href="docs/schema-map.md#trace-links-of-a-group"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="docs/images/group-map-light.png"></picture></a>
 
 *Which objects does a server touch? Expand a group to see the links of each member; point at one to single it out.*
 
@@ -24,7 +24,7 @@ One-Step, in a single HTML file you can open offline.
 **Plan a migration**<br>
 <em>“Which Incident fields are calculated or filled in automatically?”</em>
 
-<a href="docs/images/calculated-fields-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/calculated-fields-dark.png"><img alt="Incident fields filtered to calculated and auto-filled ones, with colored property labels" src="docs/images/calculated-fields-light.png"></picture></a>
+<a href="docs/schema-map.md#plan-a-migration"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/calculated-fields-dark.png"><img alt="Incident fields filtered to calculated and auto-filled ones, with colored property labels" src="docs/images/calculated-fields-light.png"></picture></a>
 
 See which values Cherwell produces itself, then export a CSV that already has empty <em>Target field</em> and <em>Mapping notes</em> columns.
 
@@ -34,7 +34,7 @@ See which values Cherwell produces itself, then export a CSV that already has em
 **Build an integration**<br>
 <em>“What must I send to create an incident?”</em>
 
-<a href="docs/images/required-fields-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/required-fields-dark.png"><img alt="The seven required Incident fields with codes, types and sizes" src="docs/images/required-fields-light.png"></picture></a>
+<a href="docs/schema-map.md#build-an-integration"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/required-fields-dark.png"><img alt="The seven required Incident fields with codes, types and sizes" src="docs/images/required-fields-light.png"></picture></a>
 
 Required fields with the code the API expects, the type, the size and whether Cherwell validates the value.
 
@@ -46,7 +46,7 @@ Required fields with the code the API expects, the type, the size and whether Ch
 **Understand an unfamiliar system**<br>
 <em>“How is Incident connected to everything else?”</em>
 
-<a href="docs/images/relationships-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/relationships-dark.png"><img alt="Relationship diagram of Incident with cardinality such as N to 1 next to each linked object" src="docs/images/relationships-light.png"></picture></a>
+<a href="docs/schema-map.md#understand-an-unfamiliar-system"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/relationships-dark.png"><img alt="Relationship diagram of Incident with cardinality such as N to 1 next to each linked object" src="docs/images/relationships-light.png"></picture></a>
 
 Neighbors with their cardinality, lookups listed separately. Every object is one click away.
 
@@ -56,7 +56,7 @@ Neighbors with their cardinality, lookups listed separately. Every object is one
 **Take stock of automation**<br>
 <em>“Which One-Steps do we have on Incident?”</em>
 
-<a href="docs/images/one-steps-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/one-steps-dark.png"><img alt="List of One-Steps on Incident with scope and folder" src="docs/images/one-steps-light.png"></picture></a>
+<a href="docs/schema-map.md#take-stock-of-automation"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/one-steps-dark.png"><img alt="List of One-Steps on Incident with scope and folder" src="docs/images/one-steps-light.png"></picture></a>
 
 One-Steps by object with scope and folder, ready to export for a review or cleanup.
 

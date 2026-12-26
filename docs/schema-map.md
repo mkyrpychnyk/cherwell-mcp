@@ -1,0 +1,47 @@
+# Schema map gallery
+
+Full-size views of the page that [`get_schema_map`](../README.md#schema-map) builds with `format: "html"`. The screenshots show
+a fictional system.
+
+## Trace links of a group
+
+Expand a group to see the links of each member to objects outside the group. Point at a member to single out its links, or
+choose it in the panel to open its relationships.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="images/group-map-light.png"></picture>
+
+Full size: [light](images/group-map-light.png) · [dark](images/group-map-dark.png)
+
+## Plan a migration
+
+Calculated and auto-filled fields show which values Cherwell produces itself. **Export CSV** writes the visible fields with
+empty *Target field* and *Mapping notes* columns.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/calculated-fields-dark.png"><img alt="Incident fields filtered to calculated and auto-filled ones, with colored property labels" src="images/calculated-fields-light.png"></picture>
+
+Full size: [light](images/calculated-fields-light.png) · [dark](images/calculated-fields-dark.png)
+
+## Build an integration
+
+Required fields with the code the API expects, the type, the size and whether Cherwell validates the value.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/required-fields-dark.png"><img alt="The seven required Incident fields with codes, types and sizes" src="images/required-fields-light.png"></picture>
+
+Full size: [light](images/required-fields-light.png) · [dark](images/required-fields-dark.png)
+
+## Understand an unfamiliar system
+
+Neighbors with their cardinality, lookups listed separately, and a table of all relationships below. Every object is one
+click away.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/relationships-dark.png"><img alt="Relationship diagram of Incident with cardinality such as N to 1 next to each linked object" src="images/relationships-light.png"></picture>
+
+Full size: [light](images/relationships-light.png) · [dark](images/relationships-dark.png)
+
+## Take stock of automation
+
+One-Steps the API account can see, with scope and folder. **Export CSV** adds their descriptions.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/one-steps-dark.png"><img alt="List of One-Steps on Incident with scope and folder" src="images/one-steps-light.png"></picture>
+
+Full size: [light](images/one-steps-light.png) · [dark](images/one-steps-dark.png)
