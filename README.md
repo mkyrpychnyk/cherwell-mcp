@@ -3,7 +3,72 @@
 A [Model Context Protocol](https://modelcontextprotocol.io) server (stdio) for the
 **Cherwell CSM REST API**. It lets MCP clients (Claude Code, Claude Desktop, etc.)
 create, read, update, delete and search Cherwell business objects — Incidents,
-Problems, Changes, or any custom object — and work with saved searches, attachments, users and teams.
+Problems, Changes, or any custom object — and work with saved searches, attachments, users and teams. It can also
+[map your entire data model](#see-your-whole-cherwell-data-model) as an interactive page.
+
+## See your whole Cherwell data model
+
+Ask your assistant one question and get an interactive map of your system: every object, field, relationship and
+One-Step, in a single HTML file you can open offline.
+
+> Build an interactive schema map of our Cherwell.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/group-map-dark.png"><img alt="Schema map with the Configuration Item group expanded: links run from each member, such as Server and Software, to objects outside the group" src="docs/images/group-map-light.png"></picture>
+
+*Which objects does a server touch? Expand a group to see the links of each member; point at one to single it out.*
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Plan a migration**<br>
+<em>“Which Incident fields are calculated or filled in automatically?”</em>
+
+<a href="docs/images/calculated-fields-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/calculated-fields-dark.png"><img alt="Incident fields filtered to calculated and auto-filled ones, with colored property labels" src="docs/images/calculated-fields-light.png"></picture></a>
+
+See which values Cherwell produces itself, then export a CSV that already has empty <em>Target field</em> and <em>Mapping notes</em> columns.
+
+</td>
+<td width="50%" valign="top">
+
+**Build an integration**<br>
+<em>“What must I send to create an incident?”</em>
+
+<a href="docs/images/required-fields-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/required-fields-dark.png"><img alt="The seven required Incident fields with codes, types and sizes" src="docs/images/required-fields-light.png"></picture></a>
+
+Required fields with the code the API expects, the type, the size and whether Cherwell validates the value.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Understand an unfamiliar system**<br>
+<em>“How is Incident connected to everything else?”</em>
+
+<a href="docs/images/relationships-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/relationships-dark.png"><img alt="Relationship diagram of Incident with cardinality such as N to 1 next to each linked object" src="docs/images/relationships-light.png"></picture></a>
+
+Neighbors with their cardinality, lookups listed separately. Every object is one click away.
+
+</td>
+<td width="50%" valign="top">
+
+**Take stock of automation**<br>
+<em>“Which One-Steps do we have on Incident?”</em>
+
+<a href="docs/images/one-steps-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/one-steps-dark.png"><img alt="List of One-Steps on Incident with scope and folder" src="docs/images/one-steps-light.png"></picture></a>
+
+One-Steps by object with scope and folder, ready to export for a review or cleanup.
+
+</td>
+</tr>
+</table>
+
+- **Definitions only.** The map never reads your tickets or other records.
+- **Private.** The page is one local file that makes no network requests.
+- **Made for questions, too.** The assistant also gets the full schema as JSON and can build a custom page for your task.
+
+The screenshots show a fictional system. [How the schema map works](#schema-map) · [Set it up](#usage)
 
 ## Requirements
 
@@ -98,8 +163,11 @@ them to Cherwell field IDs internally.
 `get_schema_map` describes the data model for analysis or migration: field types, sizes, required flags and
 relationships of major, supporting and lookup objects. It reads definitions only, never records.
 Calculated and auto-filled fields are marked, but their expressions are not part of the documented API. Fields also
-show the group (folder) they belong to and the validation details Cherwell reports. One-Steps are listed per object: only those the API account can see, without
-their steps. Reading them takes one more request per object.
+show the group (folder) they belong to and the validation details Cherwell reports. One-Steps are listed
+per object: only those the API account can see, without their steps.
+
+The tool makes two requests per object, so mapping a large system takes a while. Pass `businessObjects` or `kinds` to
+limit it.
 
 - By default it returns a small Mermaid diagram, the path of a JSON file with the full schema, and instructions
   the assistant follows to build an interactive page for your question. The client must be able to write files.
