@@ -1,5 +1,8 @@
+import { Attachments } from "./attachments.js";
 import type { CherwellClient } from "./client.js";
+import { Directory } from "./directory.js";
 import { CherwellApiError } from "./errors.js";
+import { SavedSearches } from "./saved-searches.js";
 
 export interface BusObSummary {
   busObId: string;
@@ -64,7 +67,15 @@ export class CherwellApi {
   private readonly busObIdCache = new Map<string, string>();
   private readonly templateCache = new Map<string, BusinessObjectTemplate>();
 
-  constructor(private readonly client: CherwellClient) {}
+  readonly attachments: Attachments;
+  readonly directory: Directory;
+  readonly savedSearches: SavedSearches;
+
+  constructor(private readonly client: CherwellClient) {
+    this.attachments = new Attachments(client);
+    this.directory = new Directory(client);
+    this.savedSearches = new SavedSearches(client);
+  }
 
   async getSummaries(type: SummaryType): Promise<BusObSummary[]> {
     return this.client.request<BusObSummary[]>(
@@ -178,6 +189,15 @@ export class CherwellApi {
         pageSize: options.pageSize ?? 50,
       },
     });
+  }
+
+  /** Maps field names or display names to the canonical field names; throws on an unknown field. */
+  async resolveFieldNames(busObId: string, names: string[]): Promise<string[]> {
+    const resolved: string[] = [];
+    for (const name of names) {
+      resolved.push((await this.resolveField(busObId, name)).name);
+    }
+    return resolved;
   }
 
   private async mapToTemplateFields(busObId: string, fields: Record<string, string>): Promise<TemplateField[]> {

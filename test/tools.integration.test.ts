@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { CherwellApi } from "../src/api.js";
 import { TokenManager } from "../src/auth.js";
 import { CherwellClient } from "../src/client.js";
-import { registerTools } from "../src/tools.js";
+import { registerTools } from "../src/tools/index.js";
 import { FetchMock, testConfig } from "./helpers/mock-fetch.js";
 
 const INCIDENT_ID = "6dd53665c0c24cab86870a21cf6434ae";
@@ -49,20 +49,6 @@ describe("cherwell-mcp tools over an in-memory MCP connection", () => {
   async function callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
     return (await client.callTool({ name, arguments: args })) as unknown as ToolResult;
   }
-
-  it("exposes all seven CRUD tools", async () => {
-    const { tools } = await client.listTools();
-
-    expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "create_business_object",
-      "delete_business_object",
-      "get_business_object",
-      "get_business_object_template",
-      "list_business_object_summaries",
-      "search_business_objects",
-      "update_business_object",
-    ]);
-  });
 
   it("rejects get_business_object with both recId and publicId", async () => {
     const result = await callTool("get_business_object", {

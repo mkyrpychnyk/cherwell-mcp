@@ -14,6 +14,8 @@ describe("loadConfig", () => {
       ...validEnv,
       CHERWELL_AUTH_MODE: "ldap",
       CHERWELL_TIMEOUT_MS: "5000",
+      CHERWELL_PROFILES_FILE: "/team/profiles.json",
+      CHERWELL_ATTACHMENTS_DIR: "/team/files",
     });
 
     expect(config).toEqual({
@@ -23,6 +25,9 @@ describe("loadConfig", () => {
       password: "secret",
       authMode: "ldap",
       timeoutMs: 5000,
+      readOnly: false,
+      profilesFile: "/team/profiles.json",
+      attachmentsDir: "/team/files",
     });
   });
 
@@ -35,6 +40,7 @@ describe("loadConfig", () => {
     const config = loadConfig(validEnv);
     expect(config.authMode).toBe("internal");
     expect(config.timeoutMs).toBe(30_000);
+    expect(config.profilesFile).toMatch(/\.cherwell-mcp[\\/]profiles\.json$/);
   });
 
   it("lists every missing required variable", () => {
@@ -70,6 +76,23 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...validEnv, CHERWELL_TIMEOUT_MS: "abc" })).toThrow(/CHERWELL_TIMEOUT_MS/);
     expect(() => loadConfig({ ...validEnv, CHERWELL_TIMEOUT_MS: "-5" })).toThrow(/CHERWELL_TIMEOUT_MS/);
     expect(() => loadConfig({ ...validEnv, CHERWELL_TIMEOUT_MS: "0" })).toThrow(/CHERWELL_TIMEOUT_MS/);
+  });
+});
+
+describe("CHERWELL_READ_ONLY", () => {
+  it.each([
+    ["true", true],
+    ["1", true],
+    [" TRUE ", true],
+    ["false", false],
+    ["0", false],
+    ["", false],
+  ])("parses %j as %s", (value, expected) => {
+    expect(loadConfig({ ...validEnv, CHERWELL_READ_ONLY: value }).readOnly).toBe(expected);
+  });
+
+  it("refuses to start on an unrecognized value instead of silently allowing writes", () => {
+    expect(() => loadConfig({ ...validEnv, CHERWELL_READ_ONLY: "yess" })).toThrow(/CHERWELL_READ_ONLY/);
   });
 });
 

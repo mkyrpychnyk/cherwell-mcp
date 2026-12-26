@@ -1,7 +1,7 @@
 # cherwell-mcp — Architecture
 
-A stdio [Model Context Protocol](https://modelcontextprotocol.io) server exposing CRUD operations
-on Cherwell CSM business objects, published as an npm package with a `cherwell-mcp` executable.
+A stdio [Model Context Protocol](https://modelcontextprotocol.io) server exposing Cherwell CSM
+business objects, saved searches, attachments, users and teams, published as an npm package with a `cherwell-mcp` executable.
 
 The API contract (auth flow, routes, payload shapes) is ported from the internal .NET solution
 `CherwellApi` (`CherwellApiAuthProvider`, `CherwellApiRequestExecutor`, `ApiRoutes`).
@@ -12,12 +12,17 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 ┌─────────────────────────────────────────────────────┐
 │ src/index.ts        entry point (bin), stdio wiring │
 ├─────────────────────────────────────────────────────┤
-│ src/tools.ts        MCP tool definitions (zod)      │
+│ src/tools/          MCP tool definitions (zod)      │
 ├─────────────────────────────────────────────────────┤
 │ src/format.ts       compact response shaping        │
 ├─────────────────────────────────────────────────────┤
 │ src/api.ts          typed Cherwell operations,      │
 │                     name→ID resolution, schema cache│
+│ src/saved-searches.ts, attachments.ts, directory.ts │
+│                     one class per Cherwell area     │
+├─────────────────────────────────────────────────────┤
+│ src/profiles.ts     object profiles (local JSON)    │
+│ src/attachment-files.ts  attachments directory      │
 ├─────────────────────────────────────────────────────┤
 │ src/client.ts       HTTP client: bearer injection,  │
 │                     401 → re-login → retry once     │
@@ -41,7 +46,7 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
   and on `401` invalidates the token and retries exactly once (mirroring
   `CherwellApiRequestExecutor`). Non-2xx responses become `CherwellApiError` carrying status and
   response body; Cherwell's in-band errors (`hasError`/`errorMessage` in a 200 response) are also
-  surfaced as errors.
+  surfaced as errors. `download()` and `upload()` share the same path for binary content.
 - **api.ts** — typed wrappers over the REST routes plus ergonomics the raw API lacks:
   - `resolveBusObId()` — tools accept either a business object **name** (`Incident`) or a
     **busObId** (32-hex); names are resolved via `getbusinessobjectsummary/busobname/{name}`.
@@ -50,7 +55,15 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 - **format.ts** — compact response shapes. Cherwell returns seven metadata keys per field, so a
   single Incident is ~110 KB of JSON. Read tools return `{fieldName: value}` maps by default
   (~8× smaller, or ~400× with a `fields` filter) and the untouched payload only on `raw: true`.
-- **tools.ts** — MCP tools (see catalog). Handlers validate input with zod, call `api.ts`, and
+- **saved-searches.ts**, **attachments.ts**, **directory.ts** — operations on one Cherwell area each, exposed as
+  properties of `CherwellApi`. Names are resolved to IDs; an ambiguous name is an error listing the candidates.
+- **profiles.ts** — `ProfileStore`: field sets per Cherwell host and busObId in one JSON file. Re-read on every
+  access, written via a temporary file and rename; an invalid file is reported and never overwritten.
+- **attachment-files.ts** — decides by content what can be shown inline (text ≤ 100 KB, PNG/JPEG/GIF/WebP
+  ≤ 3 MB; files over 50 MB are refused) and confines disk access to `CHERWELL_ATTACHMENTS_DIR`: safe names, no
+  overwriting, real paths checked after resolving symbolic links.
+- **instructions.ts** — server instructions that tell the model to consult object profiles.
+- **tools/** — one module per area plus `shared.ts`; modifying tools are skipped in read-only mode. MCP tools (see catalog). Handlers validate input with zod, call `api.ts`, and
   return pretty-printed JSON; failures return `isError: true` with a readable message.
 - **index.ts** — `#!/usr/bin/env node` entry. Loads config, builds the server, connects a
   `StdioServerTransport`. Diagnostics go to **stderr only** (stdout is the protocol channel).
@@ -67,9 +80,21 @@ The API contract (auth flow, routes, payload shapes) is ported from the internal
 | Read by Public ID | `GET CherwellAPI/api/V1/getbusinessobject/busobid/{id}/publicid/{publicId}` |
 | Create / Update | `POST CherwellAPI/api/V1/savebusinessobject` |
 | Delete | `DELETE CherwellAPI/api/V1/deletebusinessobject/busobid/{id}/busobrecid/{recId}` |
-| Search | `POST CherwellAPI/api/V1/getsearchresults` |
+| Search / run saved search | `POST CherwellAPI/api/V1/getsearchresults` |
+| List saved searches | `GET CherwellAPI/api/V1/getsearchitems/association/{id}` |
+| List attachments | `POST CherwellAPI/api/V1/getbusinessobjectattachments` |
+| Download attachment | `GET CherwellAPI/api/V1/getbusinessobjectattachment/attachmentid/{attId}/busobid/{id}/busobrecid/{recId}` |
+| Upload attachment part | `POST CherwellAPI/api/V1/uploadbusinessobjectattachment/filename/{name}/busobid/{id}/{busobrecid\|publicid}/{ref}/offset/{offset}/totalsize/{size}` |
+| Remove attachment | `DELETE CherwellAPI/api/V1/removebusinessobjectattachment/attachmentid/{attId}/busobid/{id}/{busobrecid\|publicid}/{ref}` |
+| User by login | `GET CherwellAPI/api/V2/getuserbyloginid?loginid={login}&loginidtype={Internal\|Windows}` |
+| User by public ID | `GET CherwellAPI/api/V1/getuserbypublicid/publicid/{publicId}` |
+| Teams / user's teams | `GET CherwellAPI/api/V1/getteams`, `GET CherwellAPI/api/V1/getusersteams/userrecordid/{recId}` |
+| Add to team | `POST CherwellAPI/api/V1/addusertoteam` |
+| Remove from team | `DELETE CherwellAPI/api/V1/removeuserfromteam/teamid/{teamId}/userrecordid/{recId}` |
 
-## Tool catalog (v0.1 — CRUD scope)
+## Tool catalog
+
+The tools added in 0.2 are listed in the [README](README.md#tools). Record tools:
 
 | Tool | Purpose |
 |---|---|
@@ -93,11 +118,15 @@ All read tools accept `raw: true` to bypass compact shaping; `get_business_objec
 
 ### Verified against a live instance
 
-Every tool was exercised end-to-end against a real (non-production) Cherwell 10.x host on
+The seven record tools of 0.1 were exercised end-to-end against a real (non-production) Cherwell 10.x host on
 2026-09-27: login, 141 object summaries, Incident template, filtered search, record read, and a
 full create → read → update → verify → delete cycle (test incident created and removed, zero rows
 left behind). Field-name → field-ID mapping works with the IDs returned by
 `getbusinessobjecttemplate`.
+
+The tools added in 0.2 (object profiles, saved searches, attachments, users and teams) were tested against a live
+instance in December 2026. That test showed that the upload call returns the ID of the stored file, not of the
+attachment, so `upload_attachment` looks the attachment ID up afterwards.
 
 ## Configuration (environment variables)
 
@@ -109,6 +138,9 @@ left behind). Field-name → field-ID mapping works with the IDs returned by
 | `CHERWELL_PASSWORD` | yes | Cherwell user password |
 | `CHERWELL_AUTH_MODE` | no | `internal` (default), `windows`, `ldap`, or `saml` |
 | `CHERWELL_TIMEOUT_MS` | no | Per-request timeout, default `30000` |
+| `CHERWELL_READ_ONLY` | no | `true` or `1` removes every tool that modifies Cherwell; default `false` |
+| `CHERWELL_PROFILES_FILE` | no | Object profiles file, default `~/.cherwell-mcp/profiles.json` |
+| `CHERWELL_ATTACHMENTS_DIR` | no | The only directory attachments are saved to or uploaded from. Unset: no uploads, and files that cannot be shown in the chat are refused |
 
 ## npm packaging
 
@@ -117,8 +149,8 @@ left behind). Field-name → field-ID mapping works with the IDs returned by
 - Runtime deps: `@modelcontextprotocol/server`, `zod`. Node ≥ 20 (built-in `fetch`).
 - Consumers run it via `npx cherwell-mcp` from any MCP client config.
 
-## Future (out of v0.1 scope)
+## Future
 
-Attachments (upload/download/remove), related business objects (link/unlink/saverelated),
-One-Step actions, teams/users lookups — all present in the .NET solution and mappable onto the
+Related business objects (link/unlink/saverelated),
+One-Step actions — both present in the .NET solution and mappable onto the
 same client layer.

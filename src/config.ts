@@ -1,3 +1,6 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 export type AuthMode = "internal" | "windows" | "ldap" | "saml";
 
 export interface CherwellConfig {
@@ -9,6 +12,12 @@ export interface CherwellConfig {
   password: string;
   authMode: AuthMode;
   timeoutMs: number;
+  /** When true, tools that modify Cherwell are not registered at all. */
+  readOnly: boolean;
+  /** JSON file holding the user's object profiles. */
+  profilesFile: string;
+  /** The only directory attachments may be saved to or uploaded from. */
+  attachmentsDir?: string;
 }
 
 const REQUIRED_VARS = [
@@ -31,7 +40,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
         `  CHERWELL_USERNAME   Cherwell user login\n` +
         `  CHERWELL_PASSWORD   Cherwell user password\n` +
         `  CHERWELL_AUTH_MODE  optional: internal (default), windows, ldap, saml\n` +
-        `  CHERWELL_TIMEOUT_MS optional: per-request timeout, default 30000`
+        `  CHERWELL_TIMEOUT_MS optional: per-request timeout, default 30000\n` +
+        `  CHERWELL_READ_ONLY  optional: true disables every tool that modifies Cherwell\n` +
+        `  CHERWELL_PROFILES_FILE optional: object profiles, default ~/.cherwell-mcp/profiles.json\n` +
+        `  CHERWELL_ATTACHMENTS_DIR optional: directory for saved and uploaded attachments`
     );
   }
 
@@ -54,5 +66,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): CherwellConfig
     password: env.CHERWELL_PASSWORD!,
     authMode,
     timeoutMs,
+    readOnly: parseBoolean("CHERWELL_READ_ONLY", env.CHERWELL_READ_ONLY),
+    profilesFile: env.CHERWELL_PROFILES_FILE?.trim() || join(homedir(), ".cherwell-mcp", "profiles.json"),
+    attachmentsDir: env.CHERWELL_ATTACHMENTS_DIR?.trim() || undefined,
   };
+}
+
+/** Rejects unknown values: a typo must not silently leave a safety switch off. */
+function parseBoolean(name: string, value: string | undefined): boolean {
+  switch (value?.trim().toLowerCase() ?? "") {
+    case "true":
+    case "1":
+      return true;
+    case "":
+    case "false":
+    case "0":
+      return false;
+    default:
+      throw new Error(`Invalid ${name} "${value}". Expected true, 1, false or 0.`);
+  }
 }

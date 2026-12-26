@@ -1,7 +1,7 @@
 {
   "name": "cherwell-mcp",
-  "version": "0.1.0",
-  "description": "MCP server (stdio) for the Cherwell CSM REST API — CRUD operations on business objects",
+  "version": "0.2.0",
+  "description": "MCP server (stdio) for the Cherwell CSM REST API — business objects, saved searches, attachments, users and teams",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
