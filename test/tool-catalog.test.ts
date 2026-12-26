@@ -12,7 +12,10 @@ import { testConfig } from "./helpers/mock-fetch.js";
 
 const READ_TOOLS = [
   "get_attachment",
+  "get_user",
+  "get_user_teams",
   "list_attachments",
+  "list_teams",
   "get_business_object",
   "get_business_object_template",
   "list_business_object_summaries",
@@ -23,8 +26,8 @@ const READ_TOOLS = [
 ];
 // Change only the local profile file, so they stay available in read-only mode.
 const LOCAL_TOOLS = ["delete_object_profile", "save_object_profile"];
-const ADDITIVE_TOOLS = ["create_business_object", "save_object_profile", "upload_attachment"];
-const DESTRUCTIVE_TOOLS = ["delete_attachment", "delete_business_object", "delete_object_profile", "update_business_object"];
+const ADDITIVE_TOOLS = ["create_business_object", "save_object_profile", "upload_attachment", "add_user_to_team"];
+const DESTRUCTIVE_TOOLS = ["remove_user_from_team", "delete_attachment", "delete_business_object", "delete_object_profile", "update_business_object"];
 
 const ALL_TOOLS = [...READ_TOOLS, ...ADDITIVE_TOOLS, ...DESTRUCTIVE_TOOLS].sort();
 
@@ -56,6 +59,11 @@ describe("tool catalog", () => {
 
   it("does not register Cherwell-modifying tools in read-only mode", async () => {
     expect(names(await listTools({ readOnly: true }))).toEqual([...READ_TOOLS, ...LOCAL_TOOLS].sort());
+  });
+
+  it("has the documented number of tools", async () => {
+    expect(await listTools({})).toHaveLength(21);
+    expect(await listTools({ readOnly: true })).toHaveLength(14);
   });
 
   it("does not offer uploads without an attachments directory", async () => {
