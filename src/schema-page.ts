@@ -25,17 +25,18 @@ ${BODY}
 }
 
 const STYLE = String.raw`
-:root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fff; --text:#1c2430; --muted:#5d6878; --line:#d8dde5; --accent:#0b66c3; --soft:#e4effb; --warn:#a13d00; }
-@media (prefers-color-scheme: dark) { :root { --bg:#12161c; --panel:#1a2029; --text:#e5e9ef; --muted:#9aa6b6; --line:#313a47; --accent:#6db3ff; --soft:#1d3550; --warn:#ffae7a; } }
+:root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fff; --text:#1c2430; --muted:#5d6878; --line:#d8dde5; --accent:#0b66c3; --soft:#e4effb; --warn:#a13d00; --control:#e9edf2; --edge:#768294; --on-accent:#fff; }
+@media (prefers-color-scheme: dark) { :root { --bg:#12161c; --panel:#1a2029; --text:#e5e9ef; --muted:#9aa6b6; --line:#313a47; --accent:#6db3ff; --soft:#1d3550; --warn:#ffae7a; --control:#2b3645; --edge:#7a889c; --on-accent:#0b1726; } }
 * { box-sizing:border-box; }
 body { margin:0; height:100vh; display:grid; grid-template:auto 1fr / 270px 1fr; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,"Segoe UI",sans-serif; }
 header { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
 h1 { font-size:16px; margin:0; } h2 { font-size:20px; margin:0; overflow-wrap:anywhere; } h3 { font-size:14px; margin:22px 0 8px; }
 .muted { color:var(--muted); } .push { margin-left:auto; } .warn { color:var(--warn); }
-button,input,select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+button,input,select { font:inherit; color:inherit; background:var(--control); border:1px solid var(--edge); border-radius:6px; padding:5px 10px; }
 button { cursor:pointer; } button:hover { border-color:var(--accent); } :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 [aria-pressed=true],[aria-current=true] { background:var(--soft); border-color:var(--accent); }
 nav { overflow:auto; border-right:1px solid var(--line); background:var(--panel); padding:10px; }
+.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; } .primary:hover { filter:brightness(1.12); }
 nav input { width:100%; margin-bottom:8px; }
 .title { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; } .title button { flex:none; }
 svg .membership { stroke-dasharray:4 4; }
@@ -45,7 +46,7 @@ nav summary { cursor:pointer; padding:6px 4px; font-weight:600; } nav details { 
 .code { font-family:ui-monospace,Consolas,monospace; font-size:13px; overflow-wrap:anywhere; }
 .toggle { display:inline-flex; } .toggle button { border-radius:0; margin-left:-1px; } .toggle button:first-child { border-radius:6px 0 0 6px; margin-left:0; } .toggle button:last-child { border-radius:0 6px 6px 0; } .toggle button[aria-pressed=true] { position:relative; z-index:1; }
 .desc { color:var(--muted); max-width:75ch; } .chips { display:flex; flex-wrap:wrap; gap:6px 14px; }
-nav button { display:flex; width:100%; justify-content:space-between; gap:8px; border-color:transparent; text-align:left; }
+nav button { display:flex; width:100%; justify-content:space-between; gap:8px; background:none; border-color:transparent; text-align:left; }
 nav button span:first-child { overflow-wrap:anywhere; }
 main { overflow:auto; min-width:0; } #object { padding:18px 22px 40px; } #map { height:100%; position:relative; overflow:hidden; }
 [hidden] { display:none !important; }
@@ -57,7 +58,7 @@ th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-w
 .link { border:0; background:none; padding:0; color:var(--accent); text-align:left; } .link:hover { text-decoration:underline; }
 svg { display:block; } svg text { fill:var(--text); font-size:12px; } svg .edge { stroke:var(--muted); stroke-opacity:.45; fill:none; } svg .node rect { fill:var(--panel); stroke:var(--line); stroke-width:1.5; } svg .node.known { cursor:pointer; } svg .node.major rect { stroke:var(--accent); } svg .node.outside rect { stroke-dasharray:4 3; } svg .node.current rect { fill:var(--soft); } svg .faded { opacity:.12; } svg .edge.active { stroke:var(--accent); stroke-opacity:1; stroke-width:2; } svg .count { fill:var(--text); font-size:12px; stroke:var(--panel); stroke-width:5px; paint-order:stroke; }
 #canvas { width:100%; height:100%; cursor:grab; touch-action:none; } .tools { position:absolute; top:12px; left:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-.tools label { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 10px; }
+.tools label { background:var(--control); border:1px solid var(--edge); border-radius:6px; padding:5px 10px; }
 #details { position:absolute; top:12px; right:12px; width:280px; max-height:calc(100% - 24px); padding:14px; } #details ul { margin:6px 0 12px; padding-left:18px; }
 @media (max-width:760px) { body { grid-template:auto 35vh 1fr / 1fr; } nav { border-right:0; border-bottom:1px solid var(--line); } }
 `;
@@ -72,7 +73,7 @@ const BODY = `<header>
 <nav aria-label="Business objects"><input id="search" type="search" placeholder="Find an object or field" aria-label="Find an object or field"><div id="list"></div></nav>
 <main>
 <section id="object">
-<div class="title"><div><h2 id="name"></h2><span class="muted" id="counts"></span></div><button id="locate">Show on map</button></div>
+<div class="title"><div><h2 id="name"></h2><span class="muted" id="counts"></span></div><button id="locate" class="primary">Show on map</button></div>
 <div class="tabs"><button id="tab-fields">Fields</button><button id="tab-links">Relationships</button><button id="tab-steps">One-Steps</button></div>
 <div id="pane-fields">
 <div class="bar"><div class="toggle" id="show" role="group" aria-label="Fields to show"><button data-show="all">All</button><button data-show="required">Required</button><button data-show="editable">Editable</button><button data-show="calculated">Calculated</button><button data-show="validated" title="Cherwell checks the value">Validated</button></div><label>Type <select id="type"></select></label><label id="group-label">Group <select id="group"></select></label><span class="muted" id="shown"></span><button class="push" id="csv">Export CSV</button></div>
@@ -408,7 +409,7 @@ const SCRIPT = String.raw`
       }
       if (byId.has(o.parent)) parts.push(el("p", {}, el("button", { onclick: function () { setExpanded(byId.get(o.parent), false); } }, "Collapse into " + byId.get(o.parent).name)));
       parts.push(el("strong", {}, "Required fields"), el("ul", {}, required.length ? required.map(function (f) { return el("li", {}, label(f) + " (" + f.type + ")"); }) : [el("li", { class: "muted" }, "none")]));
-      parts.push(el("button", { onclick: function () { open(o.id); } }, "Open object"));
+      parts.push(el("button", { class: "primary", onclick: function () { open(o.id); } }, "Open object"));
     } else parts.push(el("p", { class: "muted" }, "This object is not included in this file."));
     $("details").replaceChildren.apply($("details"), parts);
   }
